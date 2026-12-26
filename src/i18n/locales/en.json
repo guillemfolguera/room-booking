@@ -1,0 +1,62 @@
+{
+  "meta": {
+    "title": "Meeting Room Booking",
+    "description": "Book and manage office meeting rooms in seconds."
+  },
+  "common": {
+    "retry": "Retry",
+    "close": "Close",
+    "edit": "Edit",
+    "cancel": "Cancel",
+    "save": "Save",
+    "saving": "Saving…"
+  },
+  "calendar": {
+    "link": "Open your company booking link to view the calendar.",
+    "loading": "Loading bookings…",
+    "reconnecting": "Live updates interrupted. Reconnecting…",
+    "empty": "No rooms available.",
+    "previous": "Previous working day",
+    "next": "Next working day",
+    "today": "today",
+    "tomorrow": "tomorrow",
+    "time": "Time",
+    "capacity_one": "{{count}} person",
+    "capacity_other": "{{count}} people"
+  },
+  "booking": {
+    "new": "New Booking",
+    "edit": "Edit Booking",
+    "details": "Booking Details",
+    "name": "Name",
+    "yourName": "Your name",
+    "meeting": "Meeting name",
+    "optionalMeeting": "Meeting name (optional)",
+    "example": "Weekly team meeting",
+    "start": "Start time",
+    "end": "End time",
+    "room": "Room",
+    "cancel": "Cancel booking",
+    "cancelling": "Cancelling…",
+    "confirm": "Are you sure you want to cancel this booking?",
+    "created": "Booking successfully created",
+    "updated": "Booking successfully updated",
+    "cancelled": "Booking successfully cancelled"
+  },
+  "errors": {
+    "config": "Supabase configuration is missing.",
+    "link": "This booking link is invalid or inactive.",
+    "refresh": "Could not refresh the calendar. Please try again.",
+    "unavailable": "Calendar unavailable.",
+    "name": "Your name is required",
+    "order": "End time must be after start time",
+    "hours": "Bookings must be within office hours",
+    "overlap": "This room is already booked for that time.",
+    "stale": "This booking has changed. Close this form and open the latest version.",
+    "changed": "This booking changed. Check the latest details and try again.",
+    "save": "Unable to save this booking. Check availability and try again.",
+    "archive": "Unable to cancel this booking.",
+    "move": "Error moving the booking",
+    "time": "This time does not exist in the office time zone."
+  }
+}

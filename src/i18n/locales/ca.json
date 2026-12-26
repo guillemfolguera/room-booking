@@ -1,0 +1,62 @@
+{
+  "meta": {
+    "title": "Reserva de sales",
+    "description": "Reserva i gestiona les sales de reunions de l’oficina en segons."
+  },
+  "common": {
+    "retry": "Torna-ho a provar",
+    "close": "Tanca",
+    "edit": "Edita",
+    "cancel": "Cancel·la",
+    "save": "Desa",
+    "saving": "Desant…"
+  },
+  "calendar": {
+    "link": "Obre l’enllaç de reserves de la teva empresa per veure el calendari.",
+    "loading": "Carregant les reserves…",
+    "reconnecting": "S’han interromput les actualitzacions en directe. S’està recuperant la connexió…",
+    "empty": "No hi ha sales disponibles.",
+    "previous": "Dia laborable anterior",
+    "next": "Dia laborable següent",
+    "today": "avui",
+    "tomorrow": "demà",
+    "time": "Hora",
+    "capacity_one": "{{count}} persona",
+    "capacity_other": "{{count}} persones"
+  },
+  "booking": {
+    "new": "Nova reserva",
+    "edit": "Edita la reserva",
+    "details": "Detalls de la reserva",
+    "name": "Nom",
+    "yourName": "El teu nom",
+    "meeting": "Nom de la reunió",
+    "optionalMeeting": "Nom de la reunió (opcional)",
+    "example": "Reunió setmanal de l’equip",
+    "start": "Hora d’inici",
+    "end": "Hora de fi",
+    "room": "Sala",
+    "cancel": "Cancel·la la reserva",
+    "cancelling": "Cancel·lant…",
+    "confirm": "Segur que vols cancel·lar aquesta reserva?",
+    "created": "Reserva creada",
+    "updated": "Reserva actualitzada",
+    "cancelled": "Reserva cancel·lada"
+  },
+  "errors": {
+    "config": "Falta la configuració de Supabase.",
+    "link": "Aquest enllaç de reserves no és vàlid o està inactiu.",
+    "refresh": "No s’ha pogut actualitzar el calendari. Torna-ho a provar.",
+    "unavailable": "El calendari no està disponible.",
+    "name": "Escriu el teu nom",
+    "order": "L’hora de fi ha de ser posterior a la d’inici.",
+    "hours": "Les reserves han d’estar dins de l’horari de l’oficina.",
+    "overlap": "Aquesta sala ja està reservada en aquesta franja.",
+    "stale": "La reserva ha canviat. Tanca el formulari i obre la versió més recent.",
+    "changed": "La reserva ha canviat. Revisa les dades i torna-ho a provar.",
+    "save": "No s’ha pogut desar la reserva. Comprova la disponibilitat i torna-ho a provar.",
+    "archive": "No s’ha pogut cancel·lar la reserva.",
+    "move": "No s’ha pogut moure la reserva.",
+    "time": "Aquesta hora no existeix al fus horari de l’oficina."
+  }
+}

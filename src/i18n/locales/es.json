@@ -1,0 +1,62 @@
+{
+  "meta": {
+    "title": "Reserva de salas",
+    "description": "Reserva y gestiona las salas de reuniones de la oficina en segundos."
+  },
+  "common": {
+    "retry": "Volver a intentar",
+    "close": "Cerrar",
+    "edit": "Editar",
+    "cancel": "Cancelar",
+    "save": "Guardar",
+    "saving": "Guardando…"
+  },
+  "calendar": {
+    "link": "Abre el enlace de reservas de tu empresa para ver el calendario.",
+    "loading": "Cargando las reservas…",
+    "reconnecting": "Se han interrumpido las actualizaciones en directo. Reconectando…",
+    "empty": "No hay salas disponibles.",
+    "previous": "Día laborable anterior",
+    "next": "Día laborable siguiente",
+    "today": "hoy",
+    "tomorrow": "mañana",
+    "time": "Hora",
+    "capacity_one": "{{count}} persona",
+    "capacity_other": "{{count}} personas"
+  },
+  "booking": {
+    "new": "Nueva reserva",
+    "edit": "Editar reserva",
+    "details": "Detalles de la reserva",
+    "name": "Nombre",
+    "yourName": "Tu nombre",
+    "meeting": "Nombre de la reunión",
+    "optionalMeeting": "Nombre de la reunión (opcional)",
+    "example": "Reunión semanal del equipo",
+    "start": "Hora de inicio",
+    "end": "Hora de fin",
+    "room": "Sala",
+    "cancel": "Cancelar reserva",
+    "cancelling": "Cancelando…",
+    "confirm": "¿Seguro que quieres cancelar esta reserva?",
+    "created": "Reserva creada",
+    "updated": "Reserva actualizada",
+    "cancelled": "Reserva cancelada"
+  },
+  "errors": {
+    "config": "Falta la configuración de Supabase.",
+    "link": "Este enlace de reservas no es válido o está inactivo.",
+    "refresh": "No se ha podido actualizar el calendario. Vuelve a intentarlo.",
+    "unavailable": "El calendario no está disponible.",
+    "name": "Escribe tu nombre",
+    "order": "La hora de fin debe ser posterior a la de inicio.",
+    "hours": "Las reservas deben estar dentro del horario de la oficina.",
+    "overlap": "Esta sala ya está reservada en esa franja.",
+    "stale": "La reserva ha cambiado. Cierra el formulario y abre la versión más reciente.",
+    "changed": "La reserva ha cambiado. Revisa los datos y vuelve a intentarlo.",
+    "save": "No se ha podido guardar la reserva. Comprueba la disponibilidad y vuelve a intentarlo.",
+    "archive": "No se ha podido cancelar la reserva.",
+    "move": "No se ha podido mover la reserva.",
+    "time": "Esta hora no existe en la zona horaria de la oficina."
+  }
+}
