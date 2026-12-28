@@ -8,17 +8,24 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
     "lint": "eslint .",
+    "test:admin": "node tests/admin.mjs",
     "test:realtime": "node tests/realtime.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/sortable": "^10.0.0",
+    "@dnd-kit/utilities": "^3.2.2",
     "@supabase/supabase-js": "^2.121.0",
+    "@vvo/tzdb": "^6.212.0",
     "i18next": "^27.2.17",
     "i18next-resources-to-backend": "^1.3.1",
     "lucide-react": "^0.344.0",
     "luxon": "^3.7.2",
+    "qrcode.react": "^4.2.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
+    "react-easy-crop": "^6.3.0",
     "react-i18next": "^18.0.5"
   },
   "devDependencies": {

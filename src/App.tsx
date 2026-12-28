@@ -1,8 +1,10 @@
 import { useTranslation } from 'react-i18next';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Calendar } from './components/Calendar';
 import { useBookings } from './hooks/useBookings';
 import { supabase } from './lib/supabase';
+
+const Portal = lazy(() => import('./admin/Portal'));
 
 function bookingToken() {
   return window.location.hash.match(/^#\/book\/([a-f0-9]{64})$/)?.[1] ?? '';
@@ -32,6 +34,7 @@ function BookingPage({ token }: { token: string }) {
   return (
     <>
       <h1 className="mb-4 md:mb-8 text-[15px] sm:text-[17px] md:text-xl font-semibold text-gray-900">
+        {calendar?.office.logo_path && <img className="inline-block h-9 w-9 object-contain mr-3 rounded" src={supabase?.storage.from('company-logos').getPublicUrl(calendar.office.logo_path).data.publicUrl} alt={calendar.office.company_name} />}
         {t('meta.title')}
       </h1>
       {!supabase && <p role="alert">{t('errors.config')}</p>}
@@ -58,12 +61,19 @@ function BookingPage({ token }: { token: string }) {
 }
 
 export default function App() {
-  const [token, setToken] = useState(bookingToken);
+  const { t } = useTranslation();
+  const [route, setRoute] = useState(window.location.hash);
+  const token = bookingToken();
   useEffect(() => {
-    const navigate = () => setToken(bookingToken());
+    const navigate = () => setRoute(window.location.hash);
     window.addEventListener('hashchange', navigate);
     return () => window.removeEventListener('hashchange', navigate);
   }, []);
+
+  if (!route.startsWith('#/book/')) {
+    if (!supabase) return <p role="alert">{t('errors.config')}</p>;
+    return <Suspense fallback={null}><Portal route={route} /></Suspense>;
+  }
 
   return (
     <main className="h-screen bg-slate-50 pt-2 pb-[17px] px-2 md:pt-8 md:px-4 overflow-hidden">

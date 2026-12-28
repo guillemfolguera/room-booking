@@ -1,7 +1,7 @@
+import { Modal } from './Modal';
 import { useTranslation } from 'react-i18next';
 import { BookingError, ErrorKey } from '../i18n/errors';
 import React, { useState, useEffect } from 'react';
-import { X } from 'lucide-react';
 import { Booking, BookingInput, RoomInfo } from '../types/booking';
 import { timeToMinutes, minutesToTime, generateTimeSlots } from '../utils/timeUtils';
 import { Dropdown } from './Dropdown';
@@ -118,21 +118,8 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-2 sm:p-4">
-      <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-4 sm:p-6 max-h-screen overflow-y-auto">
-        <div className="flex justify-between items-center mb-4">
-          <h2 className="text-base sm:text-lg font-semibold text-gray-900">
-            {t(editingBooking ? 'booking.edit' : 'booking.new')}
-          </h2>
-          <button
-            aria-label={t('common.close')}
-            disabled={saving}
-            onClick={onClose}
-            className="text-gray-400 hover:text-gray-600 transition-colors"
-          >
-            <X size={18} className="sm:w-5 sm:h-5" />
-          </button>
-        </div>
+    <Modal title={t(editingBooking ? 'booking.edit' : 'booking.new')} onClose={onClose} busy={saving}
+      className="space-y-4 w-[min(94vw,28rem)] p-4 sm:p-6 shadow-xl">
 
         <div className="space-y-4">
           <div>
@@ -162,46 +149,31 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                {t('booking.start')}
-              </label>
-              <Dropdown
-                label={t('booking.start')}
-                value={startTime}
-                onChange={setStartTime}
-                options={startSlots
-                  .map(slot => ({ value: slot.time, label: slot.time }))}
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                {t('booking.end')}
-              </label>
-              <Dropdown
-                label={t('booking.end')}
-                value={endTime}
-                onChange={setEndTime}
-                options={getEndTimeOptions().map(option => ({
-                  value: option.time,
-                  label: `${option.time} (${formatDuration(option.duration)})`
-                }))}
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              {t('booking.room')}
-            </label>
             <Dropdown
-              label={t('booking.room')}
-              value={room}
-              onChange={setRoom}
-              options={rooms.map(({ id, name, capacity }) => ({ value: id, label: `${name} (${t('calendar.capacity', { count: capacity })})` }))}
+              label={t('booking.start')}
+              value={startTime}
+              onChange={setStartTime}
+              options={startSlots.map(slot => ({ value: slot.time, label: slot.time }))}
+            />
+            <Dropdown
+              label={t('booking.end')}
+              value={endTime}
+              onChange={setEndTime}
+              options={getEndTimeOptions().map(option => ({
+                value: option.time,
+                label: `${option.time} (${formatDuration(option.duration)})`
+              }))}
             />
           </div>
+
+          <Dropdown
+            label={t('booking.room')}
+            value={room}
+            onChange={setRoom}
+            options={rooms.map(({ id, name, capacity }) => ({
+              value: id, label: `${name} (${t('calendar.capacity', { count: capacity })})`
+            }))}
+          />
 
           {staleEdit && !saving && (
             <p role="alert" className="text-sm text-red-700">
@@ -232,7 +204,6 @@ export const BookingModal: React.FC<BookingModalProps> = ({
             </button>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 };

@@ -1,7 +1,8 @@
+import { Modal } from './Modal';
 import { useTranslation } from 'react-i18next';
 import { BookingError, ErrorKey } from '../i18n/errors';
 import React, { useState } from 'react';
-import { X, Archive, Pencil } from 'lucide-react';
+import { Archive, Pencil } from 'lucide-react';
 import { Booking } from '../types/booking';
 
 interface BookingDetailsModalProps {
@@ -44,19 +45,8 @@ export const BookingDetailsModal: React.FC<BookingDetailsModalProps> = ({
     onClose();
   };
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-2 sm:p-4">
-      <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-4 sm:p-6">
-        <div className="flex justify-between items-center mb-4">
-          <h2 className="text-base sm:text-lg font-semibold text-gray-900">{t('booking.details')}</h2>
-          <button
-            aria-label={t('common.close')}
-            disabled={archiving}
-            onClick={onClose}
-            className="text-gray-400 hover:text-gray-600 transition-colors"
-          >
-            <X size={18} className="sm:w-5 sm:h-5" />
-          </button>
-        </div>
+    <Modal title={t('booking.details')} onClose={onClose} busy={archiving}
+      className="space-y-4 w-[min(94vw,28rem)] p-4 sm:p-6 shadow-xl">
 
         <div className="space-y-3">
           <div>
@@ -114,7 +104,6 @@ export const BookingDetailsModal: React.FC<BookingDetailsModalProps> = ({
             {t(archiving ? 'booking.cancelling' : 'booking.cancel')}
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 };

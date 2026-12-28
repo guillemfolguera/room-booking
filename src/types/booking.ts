@@ -20,6 +20,7 @@ export interface RoomInfo {
 
 export interface Office {
   company_name: string;
+  logo_path: string | null;
   opening_time: string;
   closing_time: string;
   working_days: number[];

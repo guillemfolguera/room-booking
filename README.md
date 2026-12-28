@@ -11,7 +11,11 @@ Use Node.js 24 and run `npm ci` to install the versions in `package-lock.json`. 
 - `npm run lint` runs ESLint.
 - `npm run build` checks types and writes the production build to `dist/`.
 
-Open the calendar at `/#/book/<token>` with a company booking token. The calendar reads the office schedule and reservations through Supabase RPCs. Registration, login and administration screens are pending.
+Open the calendar at `/#/book/<token>` with a company booking token. The calendar reads the office schedule and reservations through Supabase RPCs. Administrators use `/#/login`, `/#/register`, `/#/admin` (office and room settings) and `/#/account` (company and account details). The root opens the login or the office settings after login.
+
+## Administrator authentication
+
+Use Supabase email and password authentication. For each environment configure the corresponding Supabase Auth site URL, redirect destinations (the app root and its `?recovery=1` variant) and email delivery. Verify signup, account email changes and recovery with a test mailbox before rollout. Links and QR codes use the host where the admin page is open. Generate them on the deployed host before distributing them.
 
 ## Project documentation
 
@@ -19,6 +23,8 @@ Open the calendar at `/#/book/<token>` with a company booking token. The calenda
 - [Product](docs/PRODUCT.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Data](docs/DATA.md)
+
+Run `npm run build` and `npm run test:admin` with Chrome installed to test the mobile admin flow with simulated Auth and database responses.
 
 ## Realtime regression test
 

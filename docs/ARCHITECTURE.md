@@ -4,7 +4,7 @@ The frontend uses React, TypeScript, Vite and Tailwind CSS. Supabase project `dv
 
 ## Administrator access
 
-Supabase Auth handles email and password registration and bcrypt password hashing. After authentication, the administrator creates a client record with the office settings. The database assigns the signed-in user as owner. Each owner can manage one company. Logos are publicly readable PNG, JPEG or WebP objects in the `company-logos` bucket. Uploads use a path beginning with the client UUID and a slash.
+Supabase Auth handles email and password registration and bcrypt password hashing. Registration passes the initial office settings in user metadata so confirmation can finish on a different device. Once authenticated, the app reads the company and creates it only when missing. Database policies use the authenticated user ID for ownership. Subsequent changes use the company record. Supabase persists the admin session. The shared calendar accepts the same token-based links without a login. The database assigns the signed-in user as owner. Each owner can manage one company. Logos are publicly readable PNG, JPEG or WebP objects in the `company-logos` bucket. The crop editor accepts files up to 5 MB and exports a transparent 512 by 512 PNG. A new upload gets a unique path under the client UUID. The previous image is removed after a successful settings update. QR codes are generated locally with `qrcode.react`.
 
 ## Shared calendar
 

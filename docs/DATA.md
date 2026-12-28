@@ -18,6 +18,12 @@ Admins see their own company through row-level security. Guests call the booking
 
 Archiving a booking releases its time slot. Archiving a room hides it and its bookings from the shared calendar. The records retain their status and become visible again when the room is restored if they are still active. Archiving the company disables its booking link.
 
+The [room ordering migration](../supabase/migrations/20261226201801_swap_room_positions.sql) swaps two active rooms in one transaction using the administrator's permissions. Archived rooms retain their positions. New rooms follow the highest existing position.
+
+The [office save migration](../supabase/migrations/20261226221135_save_office.sql) saves the office schedule and pending room changes in one transaction. It checks revision timestamps and uses the signed-in administrator?s permissions.
+
+The [calendar setup migration](../supabase/migrations/20261227190607_calendar_setup.sql) allows a blank schedule on new companies. A saved schedule must have a time zone, valid hours and at least one working day. The guest RPCs require a complete schedule and an active room. The office save function serializes changes per company and rejects archiving the last active room.
+
 ## Live updates
 
 The [Realtime migration](../supabase/migrations/20261226193527_calendar_realtime.sql) assigns a random private channel to each company. The channel changes when the booking token or company status changes. Guests can receive change signals on an active channel. Only the database publishes these signals.
