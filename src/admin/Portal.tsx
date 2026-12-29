@@ -93,7 +93,7 @@ export default function Portal({ route }: { route: string }) {
     setReset(false);
     location.hash = '/login';
   }
-  if (active && !failed) return <div className={account ? 'portal workspace' : 'portal workspace workspace-office'}>
+  if (active && !failed) return <div className={account ? 'portal workspace page-gradient' : 'portal workspace page-gradient workspace-office'}>
     <aside className="sidebar" ref={sidebar} data-dismissed={sidebarDismissed}
       onPointerEnter={() => setSidebarDismissed(false)}
       onFocus={() => setSidebarDismissed(false)}>

@@ -54,7 +54,7 @@ export function Configuration({ company, saved, email, account, onOfficeSaved, s
   }
   return <>
     <Office company={company} hidden={account} share={share} closeShare={closeShare}
-      saved={updated => { saved(updated); onOfficeSaved(); }} />
+      saved={saved} onOfficeSaved={onOfficeSaved} />
     <div hidden={!account}>
     <div className="grid gap-5 lg:grid-cols-[1.2fr_1fr] items-start">
       <form className="panel" onSubmit={submit} onChange={() => setNotice(undefined)}>

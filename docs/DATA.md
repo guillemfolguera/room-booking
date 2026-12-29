@@ -20,9 +20,9 @@ Archiving a booking releases its time slot. Archiving a room hides it and its bo
 
 The [room ordering migration](../supabase/migrations/20261226201801_swap_room_positions.sql) swaps two active rooms in one transaction using the administrator's permissions. Archived rooms retain their positions. New rooms follow the highest existing position.
 
-The [office save migration](../supabase/migrations/20261226221135_save_office.sql) saves the office schedule and pending room changes in one transaction. It checks revision timestamps and uses the signed-in administrator?s permissions.
+The [office save migration](../supabase/migrations/20261226221135_save_office.sql) saves the office schedule and pending room changes in one transaction. It checks revision timestamps and uses the signed-in administrator's permissions. Confirming a room deletion submits only the saved schedule and the target room with archived status through the same RPC.
 
-The [calendar setup migration](../supabase/migrations/20261227190607_calendar_setup.sql) allows a blank schedule on new companies. A saved schedule must have a time zone, valid hours and at least one working day. The guest RPCs require a complete schedule and an active room. The office save function serializes changes per company and rejects archiving the last active room.
+The [calendar setup migration](../supabase/migrations/20261227190607_calendar_setup.sql) allows a blank schedule on new companies. The [partial office hours migration](../supabase/migrations/20261228221745_partial_office_hours.sql) allows each schedule field to be saved or cleared independently. The database validates any supplied time zone and weekdays, and closing must follow opening when both hours are set. The guest RPCs require a complete schedule and an active room. The office save function serializes changes per company and rejects archiving the last active room.
 
 ## Live updates
 

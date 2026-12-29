@@ -1,10 +1,10 @@
 import { Modal } from '../components/Modal';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { focusInvalidField, MAX_ACTIVE_ROOMS, Settings, validSchedule } from './model';
+import { browserZone, focusInvalidField, MAX_ACTIVE_ROOMS, Settings, validSchedule } from './model';
 import { OfficeScheduleFields } from './OfficeScheduleFields';
 import { Rooms } from './Rooms';
-import { blankRoom, invalidRooms, Room } from './roomDraft';
+import { Room, RoomErrors, validateRooms } from './roomDraft';
 
 export function Setup({ initial, pendingRooms, needsSchedule, needsRoom, close, busy, error, save }: {
   initial: Settings; pendingRooms: Room[]; needsSchedule: boolean; needsRoom: boolean;
@@ -13,9 +13,9 @@ export function Setup({ initial, pendingRooms, needsSchedule, needsRoom, close, 
 }) {
   const { t } = useTranslation();
   const form = useRef<HTMLFormElement>(null);
-  const [office, setOffice] = useState(initial);
-  const [rooms, setRooms] = useState<Room[]>(() => pendingRooms.length ? pendingRooms : [blankRoom(0)]);
-  const [validatedRooms, setValidatedRooms] = useState<string[]>([]);
+  const [office, setOffice] = useState(() => ({ ...initial, timezone: initial.timezone || browserZone }));
+  const [rooms, setRooms] = useState(pendingRooms);
+  const [roomErrors, setRoomErrors] = useState(new Map<string, RoomErrors>());
   const [validatedSchedule, setValidatedSchedule] = useState(false);
   const invalidRoomCount = !needsSchedule && (!rooms.length || rooms.length > MAX_ACTIVE_ROOMS);
   useEffect(() => {
@@ -37,24 +37,25 @@ export function Setup({ initial, pendingRooms, needsSchedule, needsRoom, close, 
       return;
     }
     if (invalidRoomCount) return;
-    if (invalidRooms(rooms)) {
-      setValidatedRooms(rooms.map(room => room.id));
+    const errors = validateRooms(rooms);
+    setRoomErrors(errors);
+    if (errors.size) {
       focusInvalidField(event.currentTarget);
       return;
     }
-    setValidatedRooms([]);
     save(office, rooms);
   }
 
-  return <Modal title={t('admin.calendarSetup')} heading="h1" onClose={close} busy={busy} className="panel setup-modal w-[min(94vw,540px)]">
+  return <Modal title={t('admin.calendarSetup')} heading="h1" focusHeading onClose={close}
+    busy={busy} className={`panel setup-modal w-[min(94vw,540px)]${needsSchedule ? '' : ' setup-modal-rooms'}`}>
     <form ref={form} className="space-y-5" noValidate onSubmit={submit}>
       {needsSchedule ? <fieldset className="space-y-4" disabled={busy}>
         <h2>{t('admin.schedule')}</h2>
         <OfficeScheduleFields value={office} showScheduleErrors={validatedSchedule} change={setOffice} />
-      </fieldset> : <fieldset className="space-y-4" disabled={busy}>
-        <h2>{t('admin.rooms')}</h2>
-        <Rooms rooms={rooms} change={setRooms} validatedRooms={validatedRooms} keepOne busy={busy} />
-      </fieldset>}
+      </fieldset> : <Rooms rooms={rooms} busy={busy} submittedErrors={roomErrors} change={rows => {
+        setRooms(rows);
+        if (roomErrors.size) setRoomErrors(validateRooms(rows, undefined, roomErrors));
+      }} />}
       {error && <p role="alert">{t(`admin.${error}`)}</p>}
       <div className="flex flex-wrap justify-end gap-3">
         <button className="btn primary" disabled={busy || invalidRoomCount}>{t(busy ? 'common.saving'

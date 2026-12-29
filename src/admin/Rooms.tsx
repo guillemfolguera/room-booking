@@ -3,22 +3,26 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { closestCenter, DndContext, DragEndEvent, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { GripVertical, Minus, Plus, Trash2 } from 'lucide-react';
+import { DoorOpen, GripVertical, Minus, Plus, Trash } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { db, MAX_ACTIVE_ROOMS } from './model';
-import { blankRoom, MAX_ROOM_CAPACITY, MIN_ROOM_CAPACITY, Room, RoomErrors, roomNameKey, validateRooms } from './roomDraft';
+import { MAX_ACTIVE_ROOMS } from './model';
+import { blankRoom, MAX_ROOM_CAPACITY, MIN_ROOM_CAPACITY, Room, RoomErrors, roomNameKey } from './roomDraft';
 
 type RoomEdit = Partial<Pick<Room, 'name' | 'capacity'>>;
+export type RoomDeletionError = 'deleteRoomFailed' | 'stale' | 'lastRoom';
 
-export function Rooms({ rooms, change, busy, keepOne, original, validatedRooms }: {
-  rooms: Room[]; change: (rows: Room[]) => void; busy: boolean; keepOne: boolean; original?: Room[];
-  validatedRooms: string[];
+export function Rooms({ rooms, change, busy, original, submittedErrors, archive }: {
+  rooms: Room[]; change: (rows: Room[]) => void; busy: boolean; original?: Room[];
+  submittedErrors: ReadonlyMap<string, RoomErrors>;
+  archive?: (room: Room) => Promise<RoomDeletionError | undefined>;
 }) {
   const { t } = useTranslation();
-  const [archiving, setArchiving] = useState<Room>();
+  const [deleting, setDeleting] = useState<Room>();
+  const [deletedName, setDeletedName] = useState<string>();
   const [addedId, setAddedId] = useState<string>();
+  const addButton = useRef<HTMLButtonElement>(null);
   const active = rooms.filter(room => room.status === 'active');
-  const errors = validateRooms(rooms, original);
+  const savedActiveCount = original?.filter(room => room.status === 'active').length ?? 0;
   const atRoomLimit = active.length >= MAX_ACTIVE_ROOMS;
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -26,6 +30,7 @@ export function Rooms({ rooms, change, busy, keepOne, original, validatedRooms }
   );
   const sortable = !busy && active.length > 1;
   const roomIndex = (id: string | number) => active.findIndex(room => room.id === id);
+  const lastRoom = (room: Room) => !!room.updated_at && savedActiveCount === 1;
 
   function reorder({ active: dragged, over }: DragEndEvent) {
     if (!sortable || !over || dragged.id === over.id) return;
@@ -45,8 +50,11 @@ export function Rooms({ rooms, change, busy, keepOne, original, validatedRooms }
   }
 
   function remove(room: Room) {
-    if (busy || (keepOne && active.length === 1)) return;
-    if (room.updated_at) setArchiving(original?.find(row => row.id === room.id) ?? room);
+    if (busy || lastRoom(room)) return;
+    if (room.updated_at) {
+      setDeletedName(undefined);
+      setDeleting(original?.find(row => row.id === room.id) ?? room);
+    }
     else change(rooms.filter(row => row.id !== room.id));
   }
 
@@ -63,54 +71,59 @@ export function Rooms({ rooms, change, busy, keepOne, original, validatedRooms }
   }
 
   return <div className="room-editor space-y-3">
-    {!active.length && <p className="hint">{t('admin.noRooms')}</p>}
-    {!!active.length && <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={reorder}
-      accessibility={{
-        screenReaderInstructions: { draggable: t('admin.reorderHelp') },
-        announcements: {
-          onDragStart: ({ active: item }) => t('admin.reorderStart', { position: roomIndex(item.id) + 1 }),
-          onDragOver: ({ over }) => over ? t('admin.reorderPosition', { position: roomIndex(over.id) + 1 }) : undefined,
-          onDragEnd: ({ over }) => over ? t('admin.reorderEnd', { position: roomIndex(over.id) + 1 }) : t('admin.reorderCancel'),
-          onDragCancel: () => t('admin.reorderCancel'),
-        },
-      }}>
-      <SortableContext items={active.map(room => room.id)} strategy={verticalListSortingStrategy}>
-        <table className="room-table" aria-label={t('admin.rooms')}>
-          <colgroup><col className="room-handle-col" /><col /><col className="room-capacity-col" /><col className="room-actions-col" /></colgroup>
-          <thead><tr>
-            <th scope="col"><span className="sr-only">{t('admin.roomOrder')}</span></th>
-            <th scope="col">{t('admin.roomName')}</th>
-            <th scope="col">{t('admin.capacity')}</th>
-            <th scope="col"><span className="sr-only">{t('admin.roomActions')}</span></th>
-          </tr></thead>
-          <tbody>
-            {active.map(room => <RoomRow key={room.id} room={room} busy={busy} sortable={sortable}
-              focus={room.id === addedId} errors={errors.get(room.id)!} lastRoom={keepOne && active.length === 1}
-              validated={validatedRooms.includes(room.id)}
-              edit={patch => edit(room, patch)}
-              remove={() => remove(room)} />)}
-          </tbody>
-        </table>
-      </SortableContext>
-    </DndContext>}
-    <button type="button" className="btn add-room" disabled={busy || atRoomLimit} onClick={add}>
+    <h2><DoorOpen aria-hidden="true" />{t('admin.rooms')}</h2>
+    <div className="room-list">
+      {!active.length && <p className="hint">{t('admin.noRooms')}</p>}
+      {!!active.length && <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={reorder}
+        accessibility={{
+          screenReaderInstructions: { draggable: t('admin.reorderHelp') },
+          announcements: {
+            onDragStart: ({ active: item }) => t('admin.reorderStart', { position: roomIndex(item.id) + 1 }),
+            onDragOver: ({ over }) => over ? t('admin.reorderPosition', { position: roomIndex(over.id) + 1 }) : undefined,
+            onDragEnd: ({ over }) => over ? t('admin.reorderEnd', { position: roomIndex(over.id) + 1 }) : t('admin.reorderCancel'),
+            onDragCancel: () => t('admin.reorderCancel'),
+          },
+        }}>
+        <SortableContext items={active.map(room => room.id)} strategy={verticalListSortingStrategy}>
+          <table className="room-table" aria-label={t('admin.rooms')}>
+            <colgroup><col className="room-handle-col" /><col /><col className="room-capacity-col" /><col className="room-actions-col" /></colgroup>
+            <thead><tr>
+              <th scope="col"><span className="sr-only">{t('admin.roomOrder')}</span></th>
+              <th scope="col">{t('admin.roomName')}</th>
+              <th scope="col">{t('admin.capacity')}</th>
+              <th scope="col"><span className="sr-only">{t('admin.roomActions')}</span></th>
+            </tr></thead>
+            <tbody>
+              {active.map(room => <RoomRow key={room.id} room={room} busy={busy} sortable={sortable}
+                focus={room.id === addedId} errors={submittedErrors.get(room.id) ?? {}} lastRoom={lastRoom(room)}
+                edit={patch => edit(room, patch)}
+                remove={() => remove(room)} />)}
+            </tbody>
+          </table>
+        </SortableContext>
+      </DndContext>}
+    </div>
+    <button ref={addButton} type="button" className="btn add-room" disabled={busy || atRoomLimit} onClick={add}>
       <Plus aria-hidden="true" />{t('admin.add')}
     </button>
     {atRoomLimit && <p className="hint">{t('admin.roomLimit', { count: MAX_ACTIVE_ROOMS })}</p>}
-    {archiving && <ArchiveRoom room={archiving} close={() => setArchiving(undefined)} confirm={() => {
-      change(rooms.map(row => row.id === archiving.id ? { ...archiving, position: row.position, status: 'archived' } : row));
-      setArchiving(undefined);
+    <div role="status" className="sr-only">{deletedName && t('admin.roomDeleted', { name: deletedName })}</div>
+    {deleting && archive && <DeleteRoom room={deleting} busy={busy} close={() => setDeleting(undefined)} confirm={async () => {
+      const error = await archive(deleting);
+      if (error) return error;
+      setDeletedName(deleting.name);
+      setDeleting(undefined);
+      requestAnimationFrame(() => addButton.current?.focus({ preventScroll: true }));
     }} />}
   </div>;
 }
 
-function RoomRow({ room, busy, sortable, lastRoom, edit, remove, focus, errors, validated }: {
-  room: Room; busy: boolean; sortable: boolean; lastRoom: boolean; focus: boolean; validated: boolean;
+function RoomRow({ room, busy, sortable, lastRoom, edit, remove, focus, errors }: {
+  room: Room; busy: boolean; sortable: boolean; lastRoom: boolean; focus: boolean;
   errors: RoomErrors; edit: (patch: RoomEdit) => void; remove: () => void;
 }) {
   const { t } = useTranslation();
   const fieldId = useId();
-  const [nameEdited, setNameEdited] = useState(false);
   const [capacityEdited, setCapacityEdited] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -118,10 +131,9 @@ function RoomRow({ room, busy, sortable, lastRoom, edit, remove, focus, errors, 
     input.current?.focus({ preventScroll: true });
     input.current?.scrollIntoView({ block: 'nearest' });
   }, [focus]);
-  const nameError = validated || nameEdited || room.updated_at || room.name ? errors.name : undefined;
-  const capacityError = capacityEdited || room.updated_at || room.capacity
-    ? errors.capacity
-    : validated ? 'capacityRequired' : undefined;
+  const nameError = errors.name;
+  const capacityError = errors.capacity && !capacityEdited && !room.updated_at && !room.capacity
+    ? 'capacityRequired' : errors.capacity;
   const capacity = Math.trunc(Number(room.capacity) || 0);
   const capacityId = fieldId + '-capacity';
   const capacityErrorId = fieldId + '-capacity-error';
@@ -129,7 +141,8 @@ function RoomRow({ room, busy, sortable, lastRoom, edit, remove, focus, errors, 
   const nameLabel = t('admin.roomName');
   const decrease = t('admin.decreaseCapacity');
   const increase = t('admin.increaseCapacity');
-  const action = t(room.updated_at ? 'admin.archive' : 'admin.removeRoom');
+  const action = t(room.updated_at ? 'admin.deleteRoom' : 'admin.removeRoom');
+  const actionLabel = room.updated_at && room.name.trim() ? t('admin.deleteNamedRoom', { name: room.name.trim() }) : action;
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
     useSortable({ id: room.id, disabled: { draggable: !sortable, droppable: !sortable } });
 
@@ -150,10 +163,7 @@ function RoomRow({ room, busy, sortable, lastRoom, edit, remove, focus, errors, 
       <input ref={input} required disabled={busy} maxLength={100} value={room.name}
         aria-label={nameLabel} placeholder={room.updated_at ? undefined : nameLabel}
         aria-invalid={!!nameError} aria-describedby={nameError ? nameErrorId : undefined}
-        onChange={event => {
-          setNameEdited(true);
-          edit({ name: event.target.value });
-        }} />
+        onChange={event => edit({ name: event.target.value })} />
       {nameError && <p role="alert" id={nameErrorId}>{t(`admin.${nameError}`)}</p>}
     </th>
     <td>
@@ -179,33 +189,29 @@ function RoomRow({ room, busy, sortable, lastRoom, edit, remove, focus, errors, 
       </p>}
     </td>
     <td><button type="button" disabled={busy || lastRoom} title={lastRoom ? t('admin.lastRoom') : action}
-      className="icon text-red-600" aria-label={action} onClick={remove}><Trash2 aria-hidden="true" /></button></td>
+      className="icon room-remove" aria-label={actionLabel} onClick={remove}>
+      <Trash strokeWidth={2.25} aria-hidden="true" />
+    </button></td>
   </tr>;
 }
 
-function ArchiveRoom({ room, close, confirm }: { room: Room; close: () => void; confirm: () => void }) {
+function DeleteRoom({ room, busy, close, confirm }: {
+  room: Room; busy: boolean; close: () => void; confirm: () => Promise<RoomDeletionError | undefined>;
+}) {
   const { t } = useTranslation();
-  const [count, setCount] = useState<number | null>();
-  const [attempt, retry] = useState(0);
-  useEffect(() => {
-    const controller = new AbortController();
-    void db.from('bookings').select('id', { count: 'exact', head: true })
-      .eq('room_id', room.id).eq('status', 'active').gt('starts_at', new Date().toISOString())
-      .abortSignal(controller.signal).then(result => {
-        if (!controller.signal.aborted) setCount(result.error ? null : result.count);
-      });
-    return () => controller.abort();
-  }, [room.id, attempt]);
+  const [error, setError] = useState<RoomDeletionError>();
 
-  return <Modal title={t('admin.archive')} onClose={close} className="panel space-y-4 w-[min(94vw,420px)]">
+  return <Modal title={t('admin.deleteRoom')} onClose={close} busy={busy} className="panel space-y-4 w-[min(94vw,420px)]">
     <div className="space-y-4">
-      <p>{t('admin.archiveHint', { name: room.name })}</p>
-      {count === null ? <p role="alert">{t('admin.bookingCountFailed')}{' '}
-        <button type="button" className="link" onClick={() => { setCount(undefined); retry(attempt + 1); }}>{t('common.retry')}</button>
-      </p> : <p aria-live="polite">{count === undefined ? t('admin.loading') : t('admin.futureBookings', { count })}</p>}
+      <p>{t('admin.deleteRoomHint', { name: room.name })}</p>
+      {error && <p role="alert">{t(`admin.${error}`)}</p>}
       <div className="flex flex-wrap justify-end gap-3">
-        <button type="button" className="btn" onClick={close}>{t('common.cancel')}</button>
-        <button type="button" className="btn danger" disabled={count == null} onClick={confirm}>{t('admin.archive')}</button>
+        <button type="button" className="btn" autoFocus disabled={busy} onClick={close}>{t('common.cancel')}</button>
+        <button type="button" className="btn danger" disabled={busy || error === 'stale' || error === 'lastRoom'} onClick={async () => {
+          setError(undefined);
+          const failure = await confirm();
+          if (failure) setError(failure);
+        }}>{t(busy ? 'admin.deletingRoom' : 'admin.deleteRoom')}</button>
       </div>
     </div>
   </Modal>;

@@ -11,13 +11,13 @@ export type Company = Omit<Office, keyof Schedule> & { [K in keyof Schedule]: Sc
 export const columns = 'id,company_name,opening_time,closing_time,working_days,timezone,language_code,logo_path,booking_token,updated_at,status';
 export const logos = db.storage.from('company-logos');
 export const logoUrl = (path: string) => logos.getPublicUrl(path).data.publicUrl;
-export const defaultZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+export const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? '';
 
 export function fields(source?: Settings | Company): Settings {
   return {
     company_name: source?.company_name.trim() ?? '',
     language_code: source?.language_code ?? 'en',
-    timezone: source?.timezone ?? defaultZone,
+    timezone: source?.timezone ?? '',
     working_days: source?.working_days ?? [],
     opening_time: source?.opening_time?.slice(0, 5) ?? '',
     closing_time: source?.closing_time?.slice(0, 5) ?? '',
@@ -28,18 +28,20 @@ export function profile({ company_name, language_code }: Settings) {
   return { company_name: company_name.trim(), language_code };
 }
 
-export function scheduleErrors(s: Settings) {
+export type ScheduleRequirements = { complete?: boolean; workingDays?: boolean };
+
+export function scheduleErrors(s: Settings, { complete = true, workingDays = complete }: ScheduleRequirements = {}) {
   const invalidOrder = s.opening_time && s.closing_time && s.opening_time >= s.closing_time;
   return {
-    timezone: s.timezone ? undefined : 'admin.timeZoneRequired',
-    opening_time: s.opening_time ? undefined : 'admin.openingRequired',
-    closing_time: !s.closing_time ? 'admin.closingRequired' : invalidOrder ? 'admin.closingAfterOpening' : undefined,
-    working_days: s.working_days.length ? undefined : 'admin.workingDayRequired',
+    timezone: complete && !s.timezone ? 'admin.timeZoneRequired' : undefined,
+    opening_time: complete && !s.opening_time ? 'admin.openingRequired' : undefined,
+    closing_time: complete && !s.closing_time ? 'admin.closingRequired' : invalidOrder ? 'admin.closingAfterOpening' : undefined,
+    working_days: workingDays && !s.working_days.length ? 'admin.workingDayRequired' : undefined,
   } as const;
 }
 
-export function validSchedule(s: Settings) {
-  return !Object.values(scheduleErrors(s)).some(Boolean);
+export function validSchedule(s: Settings, requirements?: ScheduleRequirements) {
+  return !Object.values(scheduleErrors(s, requirements)).some(Boolean);
 }
 
 export function focusInvalidField(form: HTMLFormElement) {

@@ -112,8 +112,6 @@
     "invite": "Send your team the booking link or print the QR code for your office.",
     "url": "Booking link",
     "copy": "Copy link",
-    "share": "Share",
-    "byEmail": "Share by email",
     "warning": "Anyone with this link can view, edit and cancel bookings without logging in. Only share it with your team.",
     "view": "Open calendar",
     "qr": "QR code",
@@ -138,9 +136,13 @@
     "apply": "Use logo",
     "rooms": "Meeting rooms",
     "noRooms": "Add your first room to start receiving bookings.",
-    "archive": "Archive room",
+    "deleteRoom": "Delete room",
+    "deleteNamedRoom": "Delete {{name}}",
+    "deleteRoomHint": "{{name}} and all its past and upcoming meetings will be removed from the shared calendar.",
+    "deletingRoom": "Deleting room…",
+    "deleteRoomFailed": "Couldn’t delete the room. Try again.",
+    "roomDeleted": "{{name}} was deleted.",
     "add": "Add room",
-    "archiveHint": "When you save your changes, “{{name}}” and its bookings will disappear from the calendar. All records will be kept.",
     "roomName": "Room name",
     "capacity": "Maximum capacity",
     "duplicate": "That room name or position is taken. Check the room list and try again.",
@@ -177,10 +179,6 @@
     "capacityMaximum": "The maximum is {{max}}.",
     "capacityInvalid": "Enter a valid capacity.",
     "decreaseCapacity": "Decrease capacity",
-    "increaseCapacity": "Increase capacity",
-    "futureBookings_zero": "This room has no upcoming bookings.",
-    "futureBookings_one": "This room has {{count}} upcoming booking.",
-    "futureBookings_other": "This room has {{count}} upcoming bookings.",
-    "bookingCountFailed": "Couldn’t check upcoming bookings."
+    "increaseCapacity": "Increase capacity"
   }
 }

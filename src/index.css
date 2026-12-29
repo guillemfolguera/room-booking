@@ -2,6 +2,29 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer components {
+  .page-gradient {
+    --color-halo-blue: 112 144 255;
+    --color-halo-green: 173 232 156;
+    --halo-opacity: 0.62;
+
+    background-color: #f8faff;
+    background-image:
+      radial-gradient(circle at 100% 0%,
+        rgb(var(--color-halo-blue) / var(--halo-opacity)),
+        rgb(var(--color-halo-blue) / 0) 20%),
+      radial-gradient(circle at 100% 0%,
+        rgb(var(--color-halo-green) / var(--halo-opacity)),
+        rgb(var(--color-halo-green) / 0) 40%),
+      radial-gradient(circle at 0% 100%,
+        rgb(var(--color-halo-blue) / var(--halo-opacity)),
+        rgb(var(--color-halo-blue) / 0) 15%),
+      radial-gradient(circle at 0% 100%,
+        rgb(var(--color-halo-green) / var(--halo-opacity)),
+        rgb(var(--color-halo-green) / 0) 35%);
+  }
+}
+
 @keyframes booking-chip-in {
   from {
     opacity: 0;

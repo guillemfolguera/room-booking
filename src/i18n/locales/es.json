@@ -112,8 +112,6 @@
     "invite": "Envía el enlace de reservas al equipo o imprime el código QR para la oficina.",
     "url": "Enlace de reservas",
     "copy": "Copiar enlace",
-    "share": "Compartir",
-    "byEmail": "Compartir por correo",
     "warning": "Cualquier persona con el enlace puede ver, editar y cancelar reservas sin iniciar sesión. Compártelo solo con tu equipo.",
     "view": "Abrir calendario",
     "qr": "Código QR",
@@ -138,9 +136,13 @@
     "apply": "Usar logotipo",
     "rooms": "Salas de reuniones",
     "noRooms": "Añade tu primera sala para empezar a recibir reservas.",
-    "archive": "Archivar sala",
+    "deleteRoom": "Eliminar sala",
+    "deleteNamedRoom": "Eliminar la sala {{name}}",
+    "deleteRoomHint": "La sala {{name}} y todas sus reuniones, pasadas y futuras, se eliminarán del calendario compartido.",
+    "deletingRoom": "Eliminando sala…",
+    "deleteRoomFailed": "No se ha podido eliminar la sala. Vuelve a intentarlo.",
+    "roomDeleted": "Se ha eliminado la sala {{name}}.",
     "add": "Añadir sala",
-    "archiveHint": "Cuando guardes los cambios, la sala «{{name}}» y sus reservas dejarán de verse en el calendario. Los datos se conservarán.",
     "roomName": "Nombre de la sala",
     "capacity": "Aforo máximo",
     "duplicate": "El nombre o la posición ya están en uso. Revisa la lista e inténtalo de nuevo.",
@@ -177,10 +179,6 @@
     "capacityMaximum": "El máximo es {{max}}.",
     "capacityInvalid": "Escribe un aforo válido.",
     "decreaseCapacity": "Reduce el aforo",
-    "increaseCapacity": "Aumenta el aforo",
-    "futureBookings_zero": "Esta sala no tiene reservas futuras.",
-    "futureBookings_one": "Esta sala tiene {{count}} reserva futura.",
-    "futureBookings_other": "Esta sala tiene {{count}} reservas futuras.",
-    "bookingCountFailed": "No se han podido consultar las reservas futuras."
+    "increaseCapacity": "Aumenta el aforo"
   }
 }

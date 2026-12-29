@@ -112,8 +112,6 @@
     "invite": "Envia l’enllaç de reserves a l’equip o imprimeix el codi QR per a l’oficina.",
     "url": "Enllaç de reserves",
     "copy": "Copia l’enllaç",
-    "share": "Comparteix",
-    "byEmail": "Comparteix per correu",
     "warning": "Qualsevol persona amb l’enllaç pot veure, editar i cancel·lar reserves sense iniciar sessió. Comparteix-lo només amb l’equip.",
     "view": "Obre el calendari",
     "qr": "Codi QR",
@@ -138,9 +136,13 @@
     "apply": "Utilitza el logotip",
     "rooms": "Sales de reunions",
     "noRooms": "Afegeix la primera sala per començar a rebre reserves.",
-    "archive": "Arxiva la sala",
+    "deleteRoom": "Elimina la sala",
+    "deleteNamedRoom": "Elimina la sala {{name}}",
+    "deleteRoomHint": "La sala {{name}} i totes les seves reunions, passades i futures, s’eliminaran del calendari compartit.",
+    "deletingRoom": "S’està eliminant la sala…",
+    "deleteRoomFailed": "No s’ha pogut eliminar la sala. Torna-ho a provar.",
+    "roomDeleted": "S’ha eliminat la sala {{name}}.",
     "add": "Afegeix una sala",
-    "archiveHint": "Quan desis els canvis, la sala «{{name}}» i les seves reserves deixaran de ser visibles al calendari. Les dades es conservaran.",
     "roomName": "Nom de la sala",
     "capacity": "Aforament màxim",
     "duplicate": "Aquest nom o posició ja està en ús. Revisa la llista i torna-ho a provar.",
@@ -177,10 +179,6 @@
     "capacityMaximum": "El màxim és {{max}}.",
     "capacityInvalid": "Escriu un aforament vàlid.",
     "decreaseCapacity": "Redueix l’aforament",
-    "increaseCapacity": "Augmenta l’aforament",
-    "futureBookings_zero": "Aquesta sala no té cap reserva futura.",
-    "futureBookings_one": "Aquesta sala té {{count}} reserva futura.",
-    "futureBookings_other": "Aquesta sala té {{count}} reserves futures.",
-    "bookingCountFailed": "No s’han pogut consultar les reserves futures."
+    "increaseCapacity": "Augmenta l’aforament"
   }
 }

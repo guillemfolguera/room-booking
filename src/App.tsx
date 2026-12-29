@@ -76,7 +76,7 @@ export default function App() {
   }
 
   return (
-    <main className="h-screen bg-slate-50 pt-2 pb-[17px] px-2 md:pt-8 md:px-4 overflow-hidden">
+    <main className="h-screen page-gradient pt-2 pb-[17px] px-2 md:pt-8 md:px-4 overflow-hidden">
       <div className="max-w-[1400px] mx-auto h-full flex flex-col">
         <BookingPage key={token} token={token} />
       </div>

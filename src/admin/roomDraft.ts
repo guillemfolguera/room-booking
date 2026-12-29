@@ -35,7 +35,7 @@ function validateCapacity(value: string, savedValue?: string): RoomErrors['capac
   if (!/^\d+$/.test(value)) return 'capacityInvalid';
 }
 
-export function validateRooms(rooms: Room[], original?: Room[]) {
+export function validateRooms(rooms: Room[], original?: Room[], shown?: ReadonlyMap<string, RoomErrors>) {
   // Saved names get priority, followed by the order in which draft names were entered.
   const active = rooms.filter(room => room.status === 'active')
     .sort((a, b) => (a.nameEditOrder ?? 0) - (b.nameEditOrder ?? 0));
@@ -45,15 +45,15 @@ export function validateRooms(rooms: Room[], original?: Room[]) {
   for (const room of active) {
     const name = roomNameKey(room.name);
     const savedCapacity = original?.find(saved => saved.id === room.id)?.capacity;
-    errors.set(room.id, {
-      name: !name ? 'roomNameRequired' : claimedNames.has(name) ? 'duplicateRoomName' : undefined,
-      capacity: validateCapacity(room.capacity, savedCapacity),
-    });
+    const previous = shown?.get(room.id);
+    const nameError: RoomErrors['name'] = !name ? 'roomNameRequired' : claimedNames.has(name) ? 'duplicateRoomName' : undefined;
+    const capacityError = validateCapacity(room.capacity, savedCapacity);
+    const error = {
+      name: !shown || previous?.name ? nameError : undefined,
+      capacity: !shown || previous?.capacity ? capacityError : undefined,
+    };
+    if (error.name || error.capacity) errors.set(room.id, error);
     claimedNames.add(name);
   }
   return errors;
-}
-
-export function invalidRooms(rooms: Room[], original?: Room[]) {
-  return [...validateRooms(rooms, original).values()].some(errors => errors.name || errors.capacity);
 }

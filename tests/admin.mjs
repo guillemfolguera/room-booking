@@ -18,6 +18,9 @@ try {
   const button = name => page.getByRole('button', { name, exact: true });
   const heading = name => page.getByRole('heading', { name, exact: true }).waitFor();
   const hourField = (scope, name) => scope.getByRole('combobox', { name, exact: true });
+  const deleteRoomButton = (scope, language, name) => scope.getByRole('button', {
+    name: language.admin.deleteNamedRoom.replace('{{name}}', name), exact: true,
+  });
   const highlightedHour = field => field.evaluate(control =>
     document.getElementById(control.getAttribute('aria-activedescendant'))?.textContent);
   const optionColors = option => option.evaluate(element => {
@@ -50,7 +53,9 @@ try {
   const token = randomBytes(32).toString('hex');
   let company;
   const rooms = [];
-  let futureBookings = null;
+  let bookingCountRequests = 0;
+  let rejectRoomDeletion = false;
+  let lastOfficeWrite;
   let officeSaves = 0;
   // Intercept Auth and PostgREST to exercise the UI without sending mail or creating data.
   await page.route('**/auth/v1/**', async route => {
@@ -71,19 +76,16 @@ try {
       { code:'ca', native_name:'Català' }, { code:'en', native_name:'English' },
     ] });
     if (req.url().includes('/bookings')) {
-      const query = new URL(req.url()).searchParams;
-      assert.equal(req.method(), 'HEAD');
-      assert.equal(query.get('status'), 'eq.active');
-      assert.ok(rooms.some(row => query.get('room_id') === 'eq.' + row.id));
-      assert.ok(query.get('starts_at').startsWith('gt.'));
-      if (futureBookings === null) return route.fulfill({ status: 403 });
-      return route.fulfill({ status: 200, headers: {
-        'content-range': '*/' + futureBookings, 'access-control-expose-headers': 'content-range',
-      } });
+      bookingCountRequests++;
+      return route.fulfill({ status: 403 });
     }
     if (req.url().includes('/rpc/save_office')) {
       officeSaves++;
       const data = req.postDataJSON();
+      lastOfficeWrite = data;
+      if (rejectRoomDeletion && data.p_changes.some(room => room.status === 'archived')) {
+        return route.fulfill({ status: 500, json: { code: 'XX000' } });
+      }
       const updated_at = new Date().toISOString();
       for (const room of data.p_changes) {
         const existing = rooms.find(row => row.id === room.id);
@@ -91,6 +93,7 @@ try {
         else rooms.push({ ...room, id: randomUUID(), updated_at });
       }
       rooms.sort((a, b) => a.position - b.position);
+      assert.equal(new Set(rooms.map(room => room.position)).size, rooms.length);
       company = { ...company, updated_at, timezone: data.p_timezone, opening_time: data.p_opening_time,
         closing_time: data.p_closing_time, working_days: data.p_working_days };
       return route.fulfill({ json: { updated_at, rooms } });
@@ -125,6 +128,17 @@ try {
   await heading(ca.admin.officeSettings);
   await heading(ca.admin.calendarSetup);
   let setup = page.getByRole('dialog');
+  const setupTitle = setup.getByRole('heading', { name: ca.admin.calendarSetup, exact: true });
+  await setupTitle.and(setup.locator(':focus')).waitFor();
+  assert.ok(await setupTitle.evaluate(element => {
+    const style = getComputedStyle(element);
+    return style.outlineStyle === 'none' || style.outlineColor === 'rgba(0, 0, 0, 0)';
+  }));
+  const closeSetup = setup.getByRole('button', { name: ca.common.close, exact: true });
+  await page.keyboard.press('Tab');
+  await closeSetup.and(setup.locator(':focus-visible')).waitFor();
+  await page.keyboard.press('Tab');
+  await hourField(setup, ca.admin.zone).and(setup.locator(':focus')).waitFor();
   await page.setViewportSize({ width: 390, height: 400 });
   const scrollForm = setup.locator('form');
   assert.ok(await scrollForm.evaluate(form =>
@@ -244,8 +258,12 @@ try {
   assert.ok(await isSecondVisibleOption(selectedClosing));
   assert.deepEqual(await optionColors(selectedClosing), selectedColors);
   await setupClosing.press('Escape');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const scheduleStepBounds = await setup.boundingBox();
   await button(ca.admin.saveAndContinue).click();
   await setup.getByRole('heading', { name: ca.admin.rooms, exact: true }).waitFor();
+  assert.deepEqual(await setup.boundingBox(), scheduleStepBounds);
+  await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await setup.getByRole('heading', { name: ca.admin.schedule }).count(), 0);
   assert.equal(company.opening_time, '09:00');
   assert.equal(company.timezone, 'Europe/Madrid');
@@ -255,22 +273,65 @@ try {
   await setup.getByRole('heading', { name: ca.admin.rooms, exact: true }).waitFor();
   const addSetupRoom = setup.getByRole('button', { name: ca.admin.add, exact: true });
   const names = setup.getByLabel(ca.admin.roomName, { exact: true });
+  const setupEmpty = setup.getByText(ca.admin.noRooms, { exact: true });
+  await setupEmpty.waitFor();
+  const emptyHint = await setupEmpty.boundingBox();
+  const emptyAddButton = await addSetupRoom.boundingBox();
+  assert.ok(emptyHint && emptyAddButton && emptyAddButton.y - (emptyHint.y + emptyHint.height) <= 20);
+  assert.ok(await button(ca.admin.saveAndFinish).isDisabled());
+  await addSetupRoom.click();
+  await names.first().and(setup.locator(':focus')).waitFor();
   assert.equal(await names.first().getAttribute('placeholder'), ca.admin.roomName);
-  for (let count = 1; count < 10; count++) {
+  const firstSetupRow = await setup.locator('.room-table tbody tr').first().boundingBox();
+  const firstRoomAddButton = await addSetupRoom.boundingBox();
+  assert.ok(firstSetupRow && firstRoomAddButton && firstRoomAddButton.y - (firstSetupRow.y + firstSetupRow.height) <= 20);
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    const [nameWidth, capacityWidth] = await setup.locator('.room-table tbody tr').first().evaluate(row =>
+      [row.cells[1].getBoundingClientRect().width, row.cells[2].getBoundingClientRect().width]);
+    assert.ok(Math.abs(nameWidth - 2 * capacityWidth) < 1,
+      `Room name should have twice the capacity column width at ${width}px (${nameWidth}px and ${capacityWidth}px)`);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await setup.getByRole('button', { name: ca.admin.removeRoom, exact: true }).click();
+  await setupEmpty.waitFor();
+  const emptyRoomStep = await setup.boundingBox();
+  for (let count = 0; count < 10; count++) {
     await addSetupRoom.click();
     await names.nth(count).waitFor();
   }
   assert.ok(await addSetupRoom.isDisabled());
   await setup.getByText(ca.admin.roomLimit.replace('{{count}}', '10'), { exact: true }).waitFor();
+  assert.deepEqual(await setup.boundingBox(), emptyRoomStep);
+  const roomList = setup.locator('.room-list');
+  assert.ok(await roomList.evaluate(list => list.scrollHeight > list.clientHeight));
+  const roomStepFooter = await button(ca.admin.saveAndFinish).boundingBox();
+  assert.ok(emptyRoomStep && roomStepFooter &&
+    roomStepFooter.y + roomStepFooter.height < emptyRoomStep.y + emptyRoomStep.height);
+  for (const [width, height, minimum] of [[1280, 900, 5], [390, 600, 3], [390, 540, 2]]) {
+    await page.setViewportSize({ width, height });
+    const bounds = await setup.boundingBox();
+    assert.ok(bounds && bounds.y >= 23.5 && height - bounds.y - bounds.height >= 23.5);
+    const visibleRooms = await roomList.evaluate(list => {
+      list.scrollTop = 0;
+      const top = list.querySelector('thead').getBoundingClientRect().bottom;
+      const bottom = list.getBoundingClientRect().bottom;
+      return [...list.querySelectorAll('tbody tr')].filter(room => {
+        const bounds = room.getBoundingClientRect();
+        return bounds.top >= top - 1 && bounds.bottom <= bottom + 1;
+      }).length;
+    });
+    assert.ok(visibleRooms >= minimum, `Expected ${minimum} visible rooms at ${width}×${height}, found ${visibleRooms}`);
+  }
   await page.setViewportSize({ width: 390, height: 600 });
   const setupHeaderPosition = await setup.locator('thead').evaluate(head => {
-    const form = head.closest('form');
+    const list = head.closest('.room-list');
     const table = head.closest('table');
-    const top = form.getBoundingClientRect().top + form.clientTop;
-    form.scrollTop += table.getBoundingClientRect().top - top + 60;
+    const top = list.getBoundingClientRect().top + list.clientTop;
+    list.scrollTop = 60;
     return {
       top, headerTop: head.getBoundingClientRect().top, tableTop: table.getBoundingClientRect().top,
-      paddingTop: parseFloat(getComputedStyle(form).paddingTop),
+      paddingTop: parseFloat(getComputedStyle(list).paddingTop),
     };
   });
   assert.ok(setupHeaderPosition.tableTop < setupHeaderPosition.top &&
@@ -290,11 +351,13 @@ try {
   await names.first().and(setup.locator(':focus')).waitFor();
   assert.equal(officeSaves, setupSaves);
   await names.nth(0).fill('Studio A');
+  await names.nth(1).fill('Studio B');
   await names.nth(1).fill('Studio A');
   await setup.getByRole('button', { name: ca.admin.increaseCapacity, exact: true }).first().click();
   assert.equal(await capacities.first().inputValue(), '1');
   assert.ok(await setup.getByRole('button', { name: ca.admin.decreaseCapacity, exact: true }).first().isDisabled());
   await capacities.nth(1).fill('8');
+  assert.equal(await setup.getByText(ca.admin.duplicateRoomName, { exact: true }).count(), 0);
   await button(ca.admin.saveAndFinish).click();
   await names.last().and(setup.locator(':focus')).waitFor();
   assert.equal(officeSaves, setupSaves);
@@ -308,7 +371,8 @@ try {
   assert.deepEqual(rooms.map(room => [room.name, room.capacity, room.position]), [['Studio A', 1, 0], ['Studio B', 8, 1]]);
   const schedule = page.locator('#office-form');
   await button(ca.common.close).click();
-  assert.equal(await button(ca.admin.archive).count(), 2);
+  assert.ok(await deleteRoomButton(schedule, ca, 'Studio A').isEnabled());
+  assert.ok(await deleteRoomButton(schedule, ca, 'Studio B').isEnabled());
   const lastDay = schedule.getByRole('checkbox', { checked: true });
   const savesBeforeClearingDays = officeSaves;
   await lastDay.uncheck();
@@ -334,6 +398,10 @@ try {
   const firstRoom = await page.getByLabel(ca.admin.roomName, { exact: true }).first().boundingBox();
   assert.ok(schedulePanel && addRoom && firstRoom &&
     addRoom.y > schedulePanel.y + schedulePanel.height && addRoom.y > firstRoom.y + firstRoom.height);
+  const firstRoomCapacity = await schedule.locator('.room-capacity').first().boundingBox();
+  const firstRoomDelete = await deleteRoomButton(schedule, ca, 'Studio A').boundingBox();
+  assert.ok(firstRoomCapacity && firstRoomDelete && firstRoom.width > firstRoomCapacity.width &&
+    firstRoomDelete.x - (firstRoomCapacity.x + firstRoomCapacity.width) <= 8);
   assert.ok(await schedule.locator('.schedule-fields').evaluate(grid => {
     const [zone, opening, closing] = [...grid.querySelectorAll('[role=combobox], input')].map(el => el.getBoundingClientRect());
     return zone.top === opening.top && opening.top === closing.top &&
@@ -343,6 +411,7 @@ try {
   const roomNames = roomTable.getByLabel(ca.admin.roomName, { exact: true });
   const firstRoomName = roomNames.first();
   const maxCapacity = roomTable.getByLabel(ca.admin.capacity, { exact: true });
+  const nameRequired = roomTable.getByText(ca.admin.roomNameRequired, { exact: true });
   const capacityMinimum = roomTable.getByText(ca.admin.capacityMinimum.replace('{{min}}', '1'), { exact: true });
   const capacityMaximum = roomTable.getByText(ca.admin.capacityMaximum.replace('{{max}}', '99'), { exact: true });
   assert.equal(await roomTable.getByRole('columnheader', { name: ca.admin.capacity }).count(), 1);
@@ -367,9 +436,9 @@ try {
   assert.equal(officeSaves, savesBeforeValidation);
   await roomNames.last().fill('  studio a ');
   await maxCapacity.last().fill('1.5');
-  assert.equal(await roomTable.getByText(ca.admin.duplicateRoomName).count(), 1);
+  assert.equal(await roomTable.getByText(ca.admin.duplicateRoomName).count(), 0);
   assert.equal(await firstRoomName.getAttribute('aria-invalid'), 'false');
-  assert.equal(await roomNames.last().getAttribute('aria-invalid'), 'true');
+  assert.equal(await roomNames.last().getAttribute('aria-invalid'), 'false');
   await roomTable.getByText(ca.admin.capacityInvalid, { exact: true }).waitFor();
   await maxCapacity.last().fill('');
   await capacityMinimum.waitFor();
@@ -378,18 +447,26 @@ try {
   assert.equal(await saveChanges.count(), 0);
   const increaseCapacity = roomTable.getByRole('button', { name: ca.admin.increaseCapacity, exact: true }).first();
   const decreaseCapacity = roomTable.getByRole('button', { name: ca.admin.decreaseCapacity, exact: true }).first();
-  await maxCapacity.first().fill('0');
-  await capacityMinimum.waitFor();
+  await firstRoomName.fill('');
+  await maxCapacity.first().fill('');
+  assert.equal(await nameRequired.count(), 0);
+  assert.equal(await capacityMinimum.count(), 0);
   await saveChanges.click();
-  await maxCapacity.first().and(roomTable.locator(':focus')).waitFor();
+  await nameRequired.waitFor();
+  await capacityMinimum.waitFor();
+  await firstRoomName.and(roomTable.locator(':focus')).waitFor();
   assert.equal(officeSaves, savesBeforeValidation);
+  await firstRoomName.fill('Studio A');
+  assert.equal(await nameRequired.count(), 0);
+  assert.equal(await capacityMinimum.count(), 1);
   await maxCapacity.first().fill('98');
   await increaseCapacity.click();
   assert.equal(await maxCapacity.first().inputValue(), '99');
   assert.ok(await increaseCapacity.isDisabled());
   await maxCapacity.first().fill('100');
-  await capacityMaximum.waitFor();
+  assert.equal(await capacityMaximum.count(), 0);
   await saveChanges.click();
+  await capacityMaximum.waitFor();
   await maxCapacity.first().and(roomTable.locator(':focus')).waitFor();
   assert.equal(officeSaves, savesBeforeValidation);
   await decreaseCapacity.click();
@@ -397,11 +474,12 @@ try {
   assert.ok(await saveChanges.isEnabled());
   await page.locator('.save-bar').getByRole('button', { name: ca.common.cancel }).click();
   await firstRoomName.fill('Studio B');
+  assert.equal(await roomTable.getByText(ca.admin.duplicateRoomName).count(), 0);
+  await saveChanges.click();
+  await firstRoomName.and(roomTable.locator(':focus')).waitFor();
   assert.equal(await roomTable.getByText(ca.admin.duplicateRoomName).count(), 1);
   assert.equal(await firstRoomName.getAttribute('aria-invalid'), 'true');
   assert.equal(await roomNames.last().getAttribute('aria-invalid'), 'false');
-  await saveChanges.click();
-  await firstRoomName.and(roomTable.locator(':focus')).waitFor();
   assert.equal(officeSaves, savesBeforeValidation);
   await firstRoomName.fill('Studio A');
   assert.equal(await roomTable.getByText(ca.admin.duplicateRoomName).count(), 0);
@@ -424,18 +502,23 @@ try {
   await selectHour(hourField(schedule, ca.admin.open), '08:00');
   await firstRoomName.fill('Updated');
   await maxCapacity.last().fill('12');
-  await roomTable.getByRole('button', { name: ca.admin.archive }).first().click();
-  const archiveDialog = page.getByRole('dialog');
-  await archiveDialog.getByRole('alert').waitFor();
-  assert.ok(await archiveDialog.getByRole('button', { name: ca.admin.archive }).isDisabled());
-  futureBookings = 2;
-  await archiveDialog.getByRole('button', { name: ca.common.retry }).click();
-  await archiveDialog.getByText(ca.admin.futureBookings_other.replace('{{count}}', '2')).waitFor();
-  await archiveDialog.getByRole('button', { name: ca.admin.archive }).click();
-  assert.equal(await roomNames.count(), 1);
-  assert.ok(await roomTable.getByRole('button', { name: ca.admin.archive }).isDisabled());
+  const writesBeforeDeletion = officeSaves;
+  await deleteRoomButton(roomTable, ca, 'Updated').click();
+  const deleteDialog = page.getByRole('dialog');
+  await deleteDialog.getByText(ca.admin.deleteRoomHint.replace('{{name}}', 'Studio A')).waitFor();
+  assert.ok(await deleteDialog.getByRole('button', { name: ca.admin.deleteRoom, exact: true }).isEnabled());
+  await deleteDialog.getByRole('button', { name: ca.common.cancel, exact: true }).click();
+  assert.equal(officeSaves, writesBeforeDeletion);
+  await deleteRoomButton(roomTable, ca, 'Updated').click();
+  rejectRoomDeletion = true;
+  await deleteDialog.getByRole('button', { name: ca.admin.deleteRoom, exact: true }).click();
+  await deleteDialog.getByText(ca.admin.deleteRoomFailed).waitFor();
+  rejectRoomDeletion = false;
+  await deleteDialog.getByRole('button', { name: ca.common.cancel, exact: true }).click();
+  assert.equal(await roomNames.count(), 2);
   assert.equal(rooms[0].status, 'active');
   assert.equal(rooms[1].capacity, 8);
+  assert.equal(await maxCapacity.last().inputValue(), '12');
   await page.locator('.save-bar').getByRole('button', { name: ca.common.cancel }).click();
   assert.equal(await roomNames.count(), 2);
   assert.equal(await firstRoomName.inputValue(), 'Studio A');
@@ -500,9 +583,22 @@ try {
   assert.ok(shareBounds && shareBounds.y >= 0 && shareBounds.y + shareBounds.height < 160);
   await share.click();
   await heading(ca.admin.shareTab);
+  const shareDialog = page.getByRole('dialog', { name: ca.admin.shareTab });
+  const bookingUrl = base + '#/book/' + token;
+  const calendarLink = shareDialog.getByRole('link', { name: ca.admin.view });
+  assert.equal(await shareDialog.getByRole('link').count(), 1);
+  assert.equal(await calendarLink.getAttribute('href'), bookingUrl);
+  assert.equal(await calendarLink.getAttribute('target'), '_blank');
+  await shareDialog.getByRole('textbox', { name: ca.admin.url }).click();
+  await button(ca.admin.copied).waitFor();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), bookingUrl);
+  await button(ca.common.close).click();
+  await share.click();
+  await heading(ca.admin.shareTab);
+  await page.evaluate(() => navigator.clipboard.writeText(''));
   await button(ca.admin.copy).click();
-  await page.getByText(ca.admin.copied).waitFor();
-  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), base + '#/book/' + token);
+  await button(ca.admin.copied).waitFor();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), bookingUrl);
   const [file] = await Promise.all([page.waitForEvent('download'), button(ca.admin.download).click()]);
   assert.equal(file.suggestedFilename(), 'calendar-qr.png');
   await page.keyboard.press('Escape');
@@ -563,6 +659,44 @@ try {
   assert.equal(await setup.getByRole('heading', { name: en.admin.schedule }).count(), 1);
   assert.equal(await setup.getByRole('heading', { name: en.admin.rooms }).count(), 0);
   assert.equal(await button(en.admin.saveAndContinue).count(), 0);
+  await setup.getByRole('button', { name: en.common.close, exact: true }).click();
+  await selectHour(hourField(schedule, en.admin.open), '08:00');
+  await saveChanges.click();
+  await bar.waitFor({ state: 'hidden' });
+  assert.equal(company.opening_time, '08:00');
+  assert.equal(company.closing_time, null);
+  assert.equal(company.working_days, null);
+  assert.equal(company.timezone, null);
+  await heading(en.admin.calendarSetup);
+  assert.equal(await hourField(setup, en.admin.open).textContent(), '08:00');
+  assert.equal(await hourField(setup, en.admin.close).textContent(), en.admin.choose);
+  await setup.getByRole('button', { name: en.common.close, exact: true }).click();
+  await schedule.getByRole('checkbox').first().check();
+  await saveChanges.click();
+  await bar.waitFor({ state: 'hidden' });
+  assert.deepEqual(company.working_days, [1]);
+  assert.equal(company.opening_time, '08:00');
+  assert.equal(company.closing_time, null);
+  assert.equal(company.timezone, null);
+  await heading(en.admin.calendarSetup);
+  assert.ok(await setup.getByRole('checkbox').first().isChecked());
+  await setup.getByRole('button', { name: en.common.close, exact: true }).click();
+  const savesBeforeRemovingOnlyDay = officeSaves;
+  await schedule.getByRole('checkbox').first().uncheck();
+  await saveChanges.click();
+  await schedule.getByText(en.admin.workingDayRequired, { exact: true }).waitFor();
+  assert.equal(officeSaves, savesBeforeRemovingOnlyDay);
+  assert.deepEqual(company.working_days, [1]);
+  await schedule.getByRole('checkbox').first().check();
+  await bar.waitFor({ state: 'hidden' });
+  await page.reload();
+  await heading(en.admin.calendarSetup);
+  assert.equal(await setup.getByRole('checkbox', { checked: true }).count(), 1);
+  assert.ok(await setup.getByRole('checkbox').first().isChecked());
+  assert.equal(await hourField(setup, en.admin.open).textContent(), '08:00');
+  await button(en.admin.saveAndFinish).click();
+  await setup.getByText(en.admin.closingRequired, { exact: true }).waitFor();
+  await hourField(setup, en.admin.close).and(setup.locator(':focus')).waitFor();
   const englishSetupZone = setup.getByRole('combobox', { name: en.admin.zone, exact: true });
   await englishSetupZone.press('ArrowDown');
   const englishSearchZone = setup.getByRole('combobox', { name: en.admin.timeZoneSearch, exact: true });
@@ -571,7 +705,6 @@ try {
   assert.match(await englishSetupZone.textContent(), /^Portugal\/Lisbon \(UTC\+/);
   await selectHour(hourField(setup, en.admin.open), '00:00');
   await selectHour(hourField(setup, en.admin.close), '24:00');
-  await setup.getByRole('checkbox', { checked: false }).first().click();
   await button(en.admin.saveAndFinish).click();
   await heading(en.admin.shareTab);
   assert.equal(rooms.length, 2);
@@ -607,15 +740,35 @@ try {
       head.getBoundingClientRect().top < header.getBoundingClientRect().bottom;
   }));
   await page.setViewportSize({ width: 390, height: 844 });
-  futureBookings = 0;
-  await touchTable.getByRole('button', { name: en.admin.archive }).first().click();
-  await archiveDialog.getByText(en.admin.futureBookings_zero).waitFor();
-  await archiveDialog.getByRole('button', { name: en.admin.archive }).click();
+  const deletedRoom = { ...rooms[0] };
+  const survivor = { ...rooms[1] };
+  const previousRevision = company.updated_at;
+  await touchTable.getByLabel(en.admin.roomName, { exact: true }).nth(1).fill('Renamed');
+  await touchTable.getByLabel(en.admin.capacity, { exact: true }).nth(1).fill('5');
+  await selectHour(hourField(schedule, en.admin.open), '01:00');
+  const deletedHandle = touchTable.getByRole('button', { name: en.admin.reorderRoom.replace('{{name}}', deletedRoom.name), exact: true });
+  await deletedHandle.press('Space');
+  await deletedHandle.press('ArrowDown');
+  await page.getByText(en.admin.reorderPosition.replace('{{position}}', '2'), { exact: true }).waitFor();
+  await deletedHandle.press('Space');
+  await deleteRoomButton(touchTable, en, deletedRoom.name).click();
+  await deleteDialog.getByText(en.admin.deleteRoomHint.replace('{{name}}', deletedRoom.name)).waitFor();
+  await deleteDialog.getByRole('button', { name: en.admin.deleteRoom, exact: true }).click();
+  await deleteDialog.waitFor({ state: 'hidden' });
+  assert.equal(bookingCountRequests, 0);
+  assert.equal(lastOfficeWrite.p_expected_updated_at, previousRevision);
+  assert.deepEqual(lastOfficeWrite.p_changes.map(({ id, position, status }) => ({ id, position, status })), [
+    { id: deletedRoom.id, position: deletedRoom.position, status: 'archived' },
+  ]);
+  assert.equal(company.opening_time, '00:00');
+  assert.equal(await hourField(schedule, en.admin.open).textContent(), '01:00');
+  assert.equal(rooms.find(room => room.id === deletedRoom.id).status, 'archived');
+  assert.deepEqual(rooms.find(room => room.id === survivor.id), survivor);
+  assert.equal(await touchTable.getByLabel(en.admin.roomName, { exact: true }).first().inputValue(), 'Renamed');
+  assert.equal(await touchTable.getByLabel(en.admin.capacity, { exact: true }).first().inputValue(), '5');
   await button(en.admin.add).click();
   await touchTable.getByLabel(en.admin.roomName, { exact: true }).last().fill('  New room  ');
   await touchTable.getByLabel(en.admin.capacity, { exact: true }).last().fill('3');
-  await touchTable.getByLabel(en.admin.roomName, { exact: true }).first().fill('Renamed');
-  await touchTable.getByLabel(en.admin.capacity, { exact: true }).first().fill('5');
   await saveChanges.click();
   await heading(en.admin.shareTab);
   assert.equal(rooms.filter(row => row.status === 'active').length, 10);
@@ -624,6 +777,12 @@ try {
   assert.equal(rooms[1].capacity, 5);
   assert.equal(rooms.at(-1).name, 'New room');
   assert.equal(rooms.at(-1).capacity, 3);
+  await button(en.common.close).click();
+  await deleteRoomButton(touchTable, en, 'Room 9').click();
+  await deleteDialog.getByRole('button', { name: en.admin.deleteRoom, exact: true }).click();
+  await deleteDialog.waitFor({ state: 'hidden' });
+  assert.equal(rooms.find(room => room.name === 'Room 9').status, 'archived');
+  assert.equal(await bar.count(), 0);
 
   await page.route('**/rest/v1/rpc/get_calendar', route => route.fulfill({ json: {
     office: { ...company, working_days: [1, 2, 3, 4, 5, 6, 7] },
@@ -666,6 +825,26 @@ try {
   const localEnd = DateTime.fromISO(booking.p_ends_at, { zone: company.timezone });
   assert.equal(localStart.toFormat('HH:mm'), '23:45');
   assert.equal(localEnd.toISO(), localStart.plus({ days: 1 }).startOf('day').toISO());
+
+  company = { ...company, timezone: null, opening_time: null, closing_time: null, working_days: null };
+  await page.addInitScript(() => {
+    const resolvedOptions = Intl.DateTimeFormat.prototype.resolvedOptions;
+    Intl.DateTimeFormat.prototype.resolvedOptions = function () {
+      const options = resolvedOptions.call(this);
+      delete options.timeZone;
+      return options;
+    };
+  });
+  await page.goto(base + '#/admin');
+  await page.reload();
+  await heading(en.admin.calendarSetup);
+  const unavailableZone = hourField(setup, en.admin.zone);
+  assert.equal(await unavailableZone.textContent(), en.admin.choose);
+  const savesBeforeMissingTimezone = officeSaves;
+  await button(en.admin.saveAndFinish).click();
+  await setup.getByText(en.admin.timeZoneRequired, { exact: true }).waitFor();
+  await unavailableZone.and(setup.locator(':focus')).waitFor();
+  assert.equal(officeSaves, savesBeforeMissingTimezone);
   console.log('Registration, calendar setup, room management, sharing and shared dropdowns passed.');
 } finally {
   await browser?.close();
