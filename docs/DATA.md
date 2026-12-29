@@ -10,6 +10,10 @@ The [initial migration](../supabase/migrations/20261226191715_room_booking.sql) 
 
 ## Access and archiving
 
+The [support migration](../supabase/migrations/20261229121511_support_requests.sql) stores a UUID, client ID, subject, message and creation timestamp. Administrators can only insert requests for their own active company. The current administrator email can be resolved through clients.auth_user_id and auth.users. Follow-up happens outside the app.
+
+The [support email migration](../supabase/migrations/20261229190841_support_email_outbox.sql) queues each new request in the same transaction and captures the administrator's email at submission time. It is deployed to the configured project. Requests already stored before the migration are excluded. Only the service role can claim or finish email deliveries through the worker RPCs. The queue retains the last error, attempt count, acceptance timestamp and provider message ID when available. Jobs with five attempts and no acceptance timestamp need operator review after their lease expires.
+
 Supabase Auth enforces email uniqueness for email and password accounts. The unique constraint on `clients.auth_user_id` limits each account to one company. Company names may repeat. Use `clients.id` to identify a company.
 
 The [booking version migration](../supabase/migrations/20261226194302_booking_versions.sql) requires the original `updated_at` timestamp for edits, moves and cancellations. Pass its exact string to the RPC as `p_expected_updated_at` to preserve microseconds. The database checks it in the update itself and advances it on every write. A stale request returns HTTP 409 (`PT409`). Reload the calendar before trying again. Direct booking updates are restricted to keep this check mandatory for app users.

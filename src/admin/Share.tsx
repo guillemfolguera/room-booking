@@ -25,7 +25,7 @@ export function Share({ company, close }: { company: Company; close: () => void 
     link.href = canvas.current.toDataURL('image/png');
     link.click();
   }
-  return <Modal title={t('admin.shareTab')} heading="h1" onClose={close} closeOnBackdrop className="panel share-modal">
+  return <Modal title={t('admin.shareBookingCalendar')} heading="h1" onClose={close} closeOnBackdrop className="panel layout-modal share-modal">
     <p className="hint mt-2 mb-7">{t('admin.invite')}</p>
     <div className="grid md:grid-cols-[1.65fr_1fr] gap-5">
       <section className="min-w-0 flex flex-col gap-5">

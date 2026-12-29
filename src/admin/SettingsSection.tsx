@@ -25,15 +25,16 @@ export function SettingsSection({ dirty, hidden, children, ...bar }: SettingsSec
 
   return <div className="settings-section" hidden={hidden}>
     {children}
-    {dirty && !hidden && <SaveBar {...bar} />}
+    <SaveBar {...bar} open={dirty && !hidden} />
   </div>;
 }
 
-function SaveBar({ form, busy, error, saveDisabled, onCancel }: SaveBarProps) {
+function SaveBar({ form, busy, error, saveDisabled, onCancel, open }: SaveBarProps & { open: boolean }) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
+    if (!open) return;
     const bar = ref.current;
     const content = bar?.parentElement;
     if (!bar || !content) return;
@@ -48,13 +49,13 @@ function SaveBar({ form, busy, error, saveDisabled, onCancel }: SaveBarProps) {
       observer.disconnect();
       content.style.removeProperty('--save-bar-height');
     };
-  }, []);
+  }, [open]);
 
-  return <div className="save-bar" ref={ref}>
+  return <div className="save-bar" ref={ref} data-open={open} aria-hidden={!open}>
     <div>
       {error ? <p role="alert">{error}</p> : <span>{t('admin.pending')}</span>}
-      <button type="button" className="btn ml-auto" disabled={busy} onClick={onCancel}>{t('common.cancel')}</button>
-      <button type="submit" className="btn primary" form={form} disabled={busy || saveDisabled}>
+      <button type="button" className="btn ml-auto" disabled={!open || busy} onClick={onCancel}>{t('common.cancel')}</button>
+      <button type="submit" className="btn primary" form={form} disabled={!open || busy || saveDisabled}>
         {t(busy ? 'common.saving' : 'common.save')}
       </button>
     </div>

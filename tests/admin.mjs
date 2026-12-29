@@ -70,8 +70,13 @@ try {
     } });
     return route.fulfill({ json: user });
   });
+  const supportRequests = [];
   await page.route('**/rest/v1/**', async route => {
     const req = route.request();
+    if (req.url().includes('/support_requests')) {
+      supportRequests.push(req.postDataJSON());
+      return route.fulfill({ status: supportRequests.length === 1 ? 403 : 201, body: '' });
+    }
     if (req.url().includes('/languages')) return route.fulfill({ json: [
       { code:'ca', native_name:'Català' }, { code:'en', native_name:'English' },
     ] });
@@ -367,7 +372,7 @@ try {
   assert.equal(rooms.length, 0);
   await names.nth(1).fill('Studio B');
   await button(ca.admin.saveAndFinish).click();
-  await heading(ca.admin.shareTab);
+  await heading(ca.admin.shareBookingCalendar);
   assert.deepEqual(rooms.map(room => [room.name, room.capacity, room.position]), [['Studio A', 1, 0], ['Studio B', 8, 1]]);
   const schedule = page.locator('#office-form');
   await button(ca.common.close).click();
@@ -378,7 +383,7 @@ try {
   await lastDay.uncheck();
   assert.equal(await schedule.getByRole('checkbox', { checked: true }).count(), 0);
   assert.equal(await schedule.getByText(ca.admin.workingDayRequired).count(), 0);
-  await page.locator('.save-bar .primary').click();
+  await page.locator('.save-bar[data-open=true] .primary').click();
   await schedule.getByText(ca.admin.workingDayRequired).waitFor();
   assert.equal(officeSaves, savesBeforeClearingDays);
   await schedule.getByRole('checkbox').first().check();
@@ -417,7 +422,7 @@ try {
   assert.equal(await roomTable.getByRole('columnheader', { name: ca.admin.capacity }).count(), 1);
   assert.deepEqual(await maxCapacity.evaluateAll(inputs => inputs.map(input => input.value)), ['1', '8']);
   assert.deepEqual(await maxCapacity.locator('..').allTextContents(), ['', '']);
-  const saveChanges = page.locator('.save-bar .primary');
+  const saveChanges = page.locator('.save-bar[data-open=true] .primary');
   await button(ca.admin.add).click();
   assert.equal(await roomNames.count(), 3);
   assert.ok(await roomNames.last().evaluate(input => input === document.activeElement));
@@ -472,7 +477,7 @@ try {
   await decreaseCapacity.click();
   assert.equal(await maxCapacity.first().inputValue(), '99');
   assert.ok(await saveChanges.isEnabled());
-  await page.locator('.save-bar').getByRole('button', { name: ca.common.cancel }).click();
+  await page.locator('.save-bar[data-open=true]').getByRole('button', { name: ca.common.cancel }).click();
   await firstRoomName.fill('Studio B');
   assert.equal(await roomTable.getByText(ca.admin.duplicateRoomName).count(), 0);
   await saveChanges.click();
@@ -486,7 +491,7 @@ try {
   const closingTime = hourField(schedule, ca.admin.close);
   await selectHour(hourField(schedule, ca.admin.open), '19:00');
   assert.equal(await closingTime.textContent(), '18:00');
-  await page.locator('.save-bar').getByRole('button', { name: ca.common.cancel }).click();
+  await page.locator('.save-bar[data-open=true]').getByRole('button', { name: ca.common.cancel }).click();
   await selectHour(closingTime, '08:00');
   assert.equal(await schedule.getByText(ca.admin.closingAfterOpening).count(), 0);
   await saveChanges.click();
@@ -498,7 +503,7 @@ try {
   }));
   await closingTime.and(schedule.locator(':focus')).waitFor();
   assert.equal(officeSaves, savesBeforeValidation);
-  await page.locator('.save-bar').getByRole('button', { name: ca.common.cancel }).click();
+  await page.locator('.save-bar[data-open=true]').getByRole('button', { name: ca.common.cancel }).click();
   await selectHour(hourField(schedule, ca.admin.open), '08:00');
   await firstRoomName.fill('Updated');
   await maxCapacity.last().fill('12');
@@ -519,7 +524,7 @@ try {
   assert.equal(rooms[0].status, 'active');
   assert.equal(rooms[1].capacity, 8);
   assert.equal(await maxCapacity.last().inputValue(), '12');
-  await page.locator('.save-bar').getByRole('button', { name: ca.common.cancel }).click();
+  await page.locator('.save-bar[data-open=true]').getByRole('button', { name: ca.common.cancel }).click();
   assert.equal(await roomNames.count(), 2);
   assert.equal(await firstRoomName.inputValue(), 'Studio A');
   assert.equal(await maxCapacity.last().inputValue(), '8');
@@ -535,8 +540,8 @@ try {
   await page.mouse.up();
   assert.equal(await firstRoomName.inputValue(), 'Studio B');
   assert.equal(rooms[0].name, 'Studio A');
-  await page.locator('.save-bar .primary').click();
-  await heading(ca.admin.shareTab);
+  await page.locator('.save-bar[data-open=true] .primary').click();
+  await heading(ca.admin.shareBookingCalendar);
   await button(ca.common.close).click();
   assert.equal(rooms[0].name, 'Studio B');
   await dragStart.focus();
@@ -547,7 +552,7 @@ try {
   await page.getByText(ca.admin.reorderPosition.replace('{{position}}', '1'), { exact: true }).waitFor();
   await page.keyboard.press('Space');
   assert.equal(await firstRoomName.inputValue(), 'Studio A');
-  await page.locator('.save-bar').getByRole('button', { name: ca.common.cancel }).click();
+  await page.locator('.save-bar[data-open=true]').getByRole('button', { name: ca.common.cancel }).click();
   assert.equal(await firstRoomName.inputValue(), 'Studio B');
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.setViewportSize({ width: 390, height: 844 });
@@ -568,7 +573,7 @@ try {
   await officeLabel.waitFor();
   await page.keyboard.press('Escape');
   await officeLabel.waitFor({ state: 'hidden' });
-  const bar = page.locator('.save-bar');
+  const bar = page.locator('.save-bar[data-open=true]');
   assert.equal(await bar.count(), 0);
   const officeContent = page.locator('.settings-section:has(#office-form)');
   const bottomPadding = () => officeContent.evaluate(element => parseFloat(getComputedStyle(element).paddingBottom));
@@ -587,8 +592,8 @@ try {
   const shareBounds = await share.boundingBox();
   assert.ok(shareBounds && shareBounds.y >= 0 && shareBounds.y + shareBounds.height < 160);
   await share.click();
-  await heading(ca.admin.shareTab);
-  const shareDialog = page.getByRole('dialog', { name: ca.admin.shareTab });
+  await heading(ca.admin.shareBookingCalendar);
+  const shareDialog = page.getByRole('dialog', { name: ca.admin.shareBookingCalendar });
   const bookingUrl = base + '#/book/' + token;
   const calendarLink = shareDialog.getByRole('link', { name: ca.admin.view });
   assert.equal(await shareDialog.getByRole('link').count(), 1);
@@ -599,7 +604,7 @@ try {
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), bookingUrl);
   await button(ca.common.close).click();
   await share.click();
-  await heading(ca.admin.shareTab);
+  await heading(ca.admin.shareBookingCalendar);
   await page.evaluate(() => navigator.clipboard.writeText(''));
   await button(ca.admin.copy).click();
   await button(ca.admin.copied).waitFor();
@@ -612,18 +617,38 @@ try {
   assert.ok(await page.evaluate(() => window.scrollY > 0));
   const contactNav = sidebar.getByRole('link', { name: ca.admin.contact, exact: true });
   await contactNav.click();
-  await heading(ca.admin.contact);
+  await heading(ca.admin.supportRequests);
   assert.equal(new URL(page.url()).hash, '#/contact');
   assert.equal(await contactNav.getAttribute('aria-current'), 'page');
-  assert.equal(await page.locator('main :visible').count(), 0);
+  const sendRequest = button(ca.admin.supportSend);
+  await page.mouse.move(380, 240);
+  await sendRequest.click();
+  await page.getByText(ca.admin.subjectRequired).waitFor();
+  await page.getByText(ca.admin.messageRequired).waitFor();
+  assert.equal(supportRequests.length, 0);
+  const subject = page.getByLabel(ca.admin.supportSubject, { exact: true });
+  const message = page.getByRole('textbox', { name: ca.admin.supportMessage, exact: true });
+  await subject.fill(' Calendar ');
+  await message.fill('How do I share it?');
+  await sendRequest.click();
+  await page.getByText(ca.admin.failed, { exact: true }).waitFor();
+  assert.equal(await message.inputValue(), 'How do I share it?');
+  await sendRequest.click();
+  const supportDialog = page.getByRole('dialog', { name: ca.admin.supportSent });
+  await supportDialog.getByText(ca.admin.supportReply.split('{{email}}')[0], { exact: false }).waitFor();
+  await supportDialog.getByRole('button', { name: ca.common.close }).last().click();
+  await supportDialog.waitFor({ state: 'hidden' });
+  assert.deepEqual(supportRequests[1], { client_id: company.id, subject: 'Calendar', message: 'How do I share it?' });
+  assert.equal(await message.inputValue(), '');
+  assert.equal(await subject.inputValue(), '');
   await page.goBack();
   await heading(ca.admin.officeSettings);
   assert.equal(await page.evaluate(() => window.scrollY), 0);
   await page.goForward();
-  await heading(ca.admin.contact);
+  await heading(ca.admin.supportRequests);
   assert.equal(await page.evaluate(() => window.scrollY), 0);
   await share.click();
-  await heading(ca.admin.shareTab);
+  await heading(ca.admin.shareBookingCalendar);
   await button(ca.common.close).click();
   await page.getByRole('link', { name:ca.admin.profile }).click();
   await heading(ca.admin.accountSettings);
@@ -654,11 +679,11 @@ try {
   assert.ok(await deleteAccountDialog.getByRole('button', { name: ca.admin.deleteAccount }).isDisabled());
   await deleteAccountDialog.getByRole('button', { name: ca.common.cancel }).click();
   await share.click();
-  await heading(ca.admin.shareTab);
+  await heading(ca.admin.shareBookingCalendar);
   await button(ca.common.close).click();
   await page.getByRole('link', { name:ca.admin.office, exact:true }).click();
   await bar.locator('.primary').click();
-  await heading(ca.admin.shareTab);
+  await heading(ca.admin.shareBookingCalendar);
   await button(ca.common.close).click();
   assert.equal(await bar.count(), 0);
   await page.getByRole('link', { name:ca.admin.profile }).click();
@@ -705,7 +730,7 @@ try {
   await page.getByText(en.admin.reorderPosition.replace('{{position}}', '2'), { exact: true }).waitFor();
   await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   assert.equal(await touchTable.getByRole('rowheader').first().locator('input').inputValue(), 'Studio A');
-  await page.locator('.save-bar').getByRole('button', { name: en.common.cancel }).click();
+  await page.locator('.save-bar[data-open=true]').getByRole('button', { name: en.common.cancel }).click();
   company = { ...company, timezone: null, opening_time: null, closing_time: null, working_days: null };
   await page.reload();
   await heading(en.admin.calendarSetup);
@@ -760,7 +785,7 @@ try {
   await selectHour(hourField(setup, en.admin.open), '00:00');
   await selectHour(hourField(setup, en.admin.close), '24:00');
   await button(en.admin.saveAndFinish).click();
-  await heading(en.admin.shareTab);
+  await heading(en.admin.shareBookingCalendar);
   assert.equal(rooms.length, 2);
   assert.equal(company.timezone, 'Europe/Lisbon');
   assert.equal(company.opening_time, '00:00');
@@ -827,7 +852,7 @@ try {
   await touchTable.getByLabel(en.admin.roomName, { exact: true }).last().fill('  New room  ');
   await touchTable.getByLabel(en.admin.capacity, { exact: true }).last().fill('3');
   await saveChanges.click();
-  await heading(en.admin.shareTab);
+  await heading(en.admin.shareBookingCalendar);
   assert.equal(rooms.filter(row => row.status === 'active').length, 10);
   assert.equal(rooms[0].status, 'archived');
   assert.equal(rooms[1].name, 'Renamed');

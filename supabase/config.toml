@@ -1,0 +1,4 @@
+project_id = "room-booking"
+
+[functions.send-support-emails]
+verify_jwt = false

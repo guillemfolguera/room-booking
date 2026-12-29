@@ -47,7 +47,7 @@ export function Setup({ initial, pendingRooms, needsSchedule, needsRoom, close, 
   }
 
   return <Modal title={t('admin.calendarSetup')} heading="h1" focusHeading onClose={close}
-    busy={busy} className={`panel setup-modal w-[min(94vw,540px)]${needsSchedule ? '' : ' setup-modal-rooms'}`}>
+    busy={busy} className={`panel layout-modal setup-modal${needsSchedule ? '' : ' setup-modal-rooms'}`}>
     <form ref={form} className="space-y-5" noValidate onSubmit={submit}>
       {needsSchedule ? <fieldset className="space-y-4" disabled={busy}>
         <h2>{t('admin.schedule')}</h2>

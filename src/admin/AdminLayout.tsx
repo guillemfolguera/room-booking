@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Building2, CircleUserRound, HelpCircle, Link2, LogOut } from 'lucide-react';
+import { CircleUserRound, HelpCircle, LayoutGrid, Link2, LogOut } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 export type AdminSection = 'office' | 'account' | 'contact';
@@ -57,7 +57,7 @@ export function AdminLayout({ section, onShareCalendar, onLogout, children }: Ad
       onFocus={() => setSidebarDismissed(false)}>
       <nav>
         <a aria-current={section === 'office' ? 'page' : undefined} aria-label={t('admin.office')} href="#/admin">
-          <Building2 aria-hidden="true" /><span aria-hidden="true">{t('admin.office')}</span>
+          <LayoutGrid aria-hidden="true" /><span aria-hidden="true">{t('admin.office')}</span>
         </a>
         <a aria-current={section === 'account' ? 'page' : undefined} aria-label={t('admin.profile')} href="#/account">
           <CircleUserRound aria-hidden="true" /><span aria-hidden="true">{t('admin.profile')}</span>
@@ -72,7 +72,7 @@ export function AdminLayout({ section, onShareCalendar, onLogout, children }: Ad
     </aside>
     <header className="workspace-header" ref={workspaceHeader}>
       <div>
-        <h1>{t(section === 'contact' ? 'admin.contact' : section === 'account' ? 'admin.accountSettings' : 'admin.officeSettings')}</h1>
+        <h1>{t(section === 'contact' ? 'admin.supportRequests' : section === 'account' ? 'admin.accountSettings' : 'admin.officeSettings')}</h1>
         <button type="button" className="btn primary" onClick={onShareCalendar} aria-haspopup="dialog">
           <Link2 aria-hidden="true" />{t('admin.shareTab')}
         </button>

@@ -6,6 +6,7 @@ import { AdminLayout } from './AdminLayout';
 import { Auth } from './Auth';
 import { Company, db, loadCompany } from './model';
 import { AccountSettings } from './AccountSettings';
+import { Support } from './Support';
 import { Office } from './Office';
 import './portal.css';
 
@@ -72,6 +73,7 @@ export default function Portal({ route }: { route: string }) {
       <Office company={company} saved={setCompany} hidden={section !== 'office'}
         share={share} closeShare={() => setShare(false)} onOfficeSaved={() => setShare(true)} />
       <AccountSettings company={company} saved={setCompany} email={user.email ?? ''} hidden={section !== 'account'} />
+      <Support clientId={company.id} email={user.email ?? ''} hidden={section !== 'contact'} />
     </AdminLayout>
   );
   return <div className="portal">
