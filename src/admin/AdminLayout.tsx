@@ -18,6 +18,16 @@ export function AdminLayout({ section, onShareCalendar, onLogout, children }: Ad
   const workspaceHeader = useRef<HTMLElement>(null);
   const [sidebarDismissed, setSidebarDismissed] = useState(false);
 
+  useLayoutEffect(() => {
+    const previousRestoration = window.history.scrollRestoration;
+    window.history.scrollRestoration = 'manual';
+    return () => { window.history.scrollRestoration = previousRestoration; };
+  }, []);
+
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  }, [section]);
+
   useEffect(() => {
     function dismiss(event: KeyboardEvent) {
       if (event.key !== 'Escape' || event.defaultPrevented || workspaceHeader.current?.parentElement?.querySelector('dialog[open]')) return;
@@ -41,7 +51,7 @@ export function AdminLayout({ section, onShareCalendar, onLogout, children }: Ad
     return () => observer.disconnect();
   }, []);
 
-  return <div className={section === 'office' ? 'portal workspace page-gradient workspace-office' : 'portal workspace page-gradient'}>
+  return <div className="portal workspace page-gradient">
     <aside className="sidebar" ref={sidebar} data-dismissed={sidebarDismissed}
       onPointerEnter={() => setSidebarDismissed(false)}
       onFocus={() => setSidebarDismissed(false)}>
@@ -62,13 +72,13 @@ export function AdminLayout({ section, onShareCalendar, onLogout, children }: Ad
     </aside>
     <header className="workspace-header" ref={workspaceHeader}>
       <div>
-        <h1>{t(section === 'contact' ? 'admin.contact' : section === 'account' ? 'admin.profile' : 'admin.officeSettings')}</h1>
+        <h1>{t(section === 'contact' ? 'admin.contact' : section === 'account' ? 'admin.accountSettings' : 'admin.officeSettings')}</h1>
         <button type="button" className="btn primary" onClick={onShareCalendar} aria-haspopup="dialog">
           <Link2 aria-hidden="true" />{t('admin.shareTab')}
         </button>
       </div>
     </header>
-    <main className="dashboard">
+    <main className="dashboard grid grid-cols-1 content-start gap-5">
       {children}
     </main>
   </div>;

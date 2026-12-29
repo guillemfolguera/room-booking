@@ -1,3 +1,4 @@
+import { FieldError } from './FieldError';
 import { KeyboardEvent, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown, Search } from 'lucide-react';
@@ -21,7 +22,7 @@ interface DropdownProps {
   required?: boolean;
   disabled?: boolean;
   className?: string;
-  search?: { label: string; empty: string; onOpen: () => void };
+  search?: { label: string; empty: string; onOpen?: () => void };
 }
 
 function normalizeSearch(text: string) {
@@ -59,7 +60,7 @@ export function Dropdown({
     if (isDisabled || !button.current) return;
     typeahead.current = { text: '', lastKey: 0 };
     initialRow.current = index;
-    searchConfig?.onOpen();
+    searchConfig?.onOpen?.();
     setQuery(initialQuery);
     setActive(index);
   }
@@ -175,10 +176,10 @@ export function Dropdown({
       <ChevronDown size={16} aria-hidden="true"
         className={`shrink-0 text-gray-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
     </button>
-    {error && <p id={`${id}-error`} className="schedule-error" role="alert">{error}</p>}
+    <FieldError id={`${id}-error`} message={error} />
     {isOpen && createPortal(
       <div ref={popup} className="fixed z-[60] flex flex-col bg-white border border-gray-300 rounded-md shadow-lg overflow-hidden">
-        {searchConfig && <div className="shrink-0 flex items-center gap-2 px-3 border-b border-gray-200 focus-within:border-blue-500 text-gray-500">
+        {searchConfig && <div className="shrink-0 flex items-center gap-2 px-3 border-b border-gray-200 focus-within:border-[var(--primary)] text-gray-500">
           <Search size={16} aria-hidden="true" className="shrink-0" />
           <input ref={searchInput} type="text" role="combobox" aria-label={searchConfig.label}
             aria-autocomplete="list" aria-expanded="true" aria-controls={listId} aria-activedescendant={activeOptionId}

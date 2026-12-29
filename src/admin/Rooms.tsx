@@ -1,3 +1,4 @@
+import { FieldError } from '../components/FieldError';
 import { Modal } from '../components/Modal';
 import { useEffect, useId, useRef, useState } from 'react';
 import { closestCenter, DndContext, DragEndEvent, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
@@ -164,7 +165,7 @@ function RoomRow({ room, busy, sortable, lastRoom, edit, remove, focus, errors }
         aria-label={nameLabel} placeholder={room.updated_at ? undefined : nameLabel}
         aria-invalid={!!nameError} aria-describedby={nameError ? nameErrorId : undefined}
         onChange={event => edit({ name: event.target.value })} />
-      {nameError && <p role="alert" id={nameErrorId}>{t(`admin.${nameError}`)}</p>}
+      <FieldError id={nameErrorId} message={nameError && t(`admin.${nameError}`)} />
     </th>
     <td>
       <div className="room-capacity">
@@ -184,9 +185,7 @@ function RoomRow({ room, busy, sortable, lastRoom, edit, remove, focus, errors }
           <Plus aria-hidden="true" />
         </button>
       </div>
-      {capacityError && <p role="alert" id={capacityErrorId}>
-        {t(`admin.${capacityError}`, { min: MIN_ROOM_CAPACITY, max: MAX_ROOM_CAPACITY })}
-      </p>}
+      <FieldError id={capacityErrorId} message={capacityError && t(`admin.${capacityError}`, { min: MIN_ROOM_CAPACITY, max: MAX_ROOM_CAPACITY })} />
     </td>
     <td><button type="button" disabled={busy || lastRoom} title={lastRoom ? t('admin.lastRoom') : action}
       className="icon room-remove" aria-label={actionLabel} onClick={remove}>

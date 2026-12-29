@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { AdminLayout } from './AdminLayout';
 import { Auth } from './Auth';
 import { Company, db, loadCompany } from './model';
-import { Configuration } from './Configuration';
+import { AccountSettings } from './AccountSettings';
+import { Office } from './Office';
 import './portal.css';
 
 export default function Portal({ route }: { route: string }) {
@@ -67,9 +68,10 @@ export default function Portal({ route }: { route: string }) {
     location.hash = '/login';
   }
   if (active && !failed) return (
-    <AdminLayout section={section} onShareCalendar={() => setShare(true)} onLogout={logout}>
-      <Configuration key={company.id} company={company} email={user.email ?? ''} saved={setCompany}
-        section={section} share={share} closeShare={() => setShare(false)} onOfficeSaved={() => setShare(true)} />
+    <AdminLayout key={company.id} section={section} onShareCalendar={() => setShare(true)} onLogout={logout}>
+      <Office company={company} saved={setCompany} hidden={section !== 'office'}
+        share={share} closeShare={() => setShare(false)} onOfficeSaved={() => setShare(true)} />
+      <AccountSettings company={company} saved={setCompany} email={user.email ?? ''} hidden={section !== 'account'} />
     </AdminLayout>
   );
   return <div className="portal">

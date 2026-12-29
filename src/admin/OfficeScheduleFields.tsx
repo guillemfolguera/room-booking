@@ -1,3 +1,4 @@
+import { FieldError } from '../components/FieldError';
 import { useState, useId, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Dropdown } from '../components/Dropdown';
@@ -62,7 +63,7 @@ export function OfficeScheduleFields({ value, change, showScheduleErrors = false
           </label>;
         })}
       </div>
-      {errors?.working_days && <p id={daysErrorId} className="schedule-error" role="alert">{t(errors.working_days)}</p>}
+      <FieldError id={daysErrorId} message={errors?.working_days && t(errors.working_days)} />
     </fieldset>
   </>;
 }

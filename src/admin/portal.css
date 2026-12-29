@@ -25,6 +25,7 @@
 .portal :focus-visible:not(.dropdown-trigger) { outline:2px solid #426c9d; outline-offset:2px; }
 .portal .link { color:var(--primary); font-size:14px; font-weight:600; }
 .portal .link:hover { text-decoration:underline; }
+.portal .account-delete { color:#b91c1c; }
 .portal .btn,.portal .icon { display:inline-flex; justify-content:center; align-items:center; gap:8px; font-size:14px; font-weight:600; border-radius:7px; background:white; border:1px solid #d5dce7; padding:10px 16px; transition:background .15s,color .15s; }
 .portal .icon { width:34px; height:34px; flex:none; border:none; padding:0; background:transparent; }
 .portal .btn svg,.portal .icon svg,.portal nav svg { height:17px; width:17px; }
@@ -79,16 +80,17 @@
 .workspace-header>div { display:flex; align-items:center; justify-content:space-between; gap:16px; max-width:1024px; padding:16px 28px; margin:auto; }
 .workspace-header .btn { flex:none; }
 .workspace .dashboard { padding-top:24px; padding-bottom:128px; }
-.office-content { padding-bottom:var(--save-bar-height, 0px); }
-.workspace-office .workspace-header>div,
-.workspace-office .dashboard,
-.workspace-office .save-bar>div { max-width:800px; }
+.settings-section { padding-bottom:var(--save-bar-height, 0px); }
+.workspace-header>div,
+.workspace .dashboard,
+.workspace .save-bar>div { max-width:800px; }
 #office-form > section, .room-list { container-type:inline-size; }
 .schedule-fields {
   display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:16px; align-items:start;
 }
 .schedule-timezone { grid-column:1 / -1; }
-.schedule-fields .dropdown-trigger[aria-invalid=true] { border-color:#b91c1c; }
+.portal .dropdown-trigger[aria-invalid=true],
+.portal input[aria-invalid=true]:not([type=checkbox]) { border-color:#b91c1c; }
 .portal .schedule-days label {
   position:relative; display:grid; place-items:center; min-height:40px;
   border:1px solid #d5dce7; border-radius:7px; background:white;
@@ -221,7 +223,6 @@ body:has(.portal dialog[open]) { overflow:hidden; }
 .room-table .room-remove:enabled:hover { color:#0f172a; }
 .room-editor :is(input, button) { scroll-margin-block:calc(var(--room-table-top) + 55px) 145px; }
 .setup-modal .room-editor :is(input, button) { scroll-margin-block-end:12px; }
-.portal .room-editor input[aria-invalid=true] { border-color:#b91c1c; }
 .room-capacity {
   display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr);
   height:44px; border:1px solid #cbd5e1; border-radius:7px;
@@ -235,7 +236,7 @@ body:has(.portal dialog[open]) { overflow:hidden; }
 .room-capacity .icon:last-child { border-radius:0 6px 6px 0; }
 .room-capacity :focus-visible { outline-offset:-3px; }
 .room-capacity:has(input[aria-invalid=true]) { border-color:#b91c1c; }
-.portal .room-editor [role=alert], .portal .schedule-error { margin-top:6px; font-size:13px; }
+.portal .field-error[role=alert] { margin-top:6px; font-size:13px; }
 .portal .btn.add-room { width:100%; border-style:dashed; color:var(--primary); border-color:#aabbd6; }
 .portal .btn.add-room:hover:enabled { background:#f3f6ff; border-color:var(--primary); }
 @container (max-width:530px) {

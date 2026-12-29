@@ -1,3 +1,4 @@
+import { FieldError } from '../components/FieldError';
 import { Modal } from '../components/Modal';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -32,13 +33,13 @@ export function Logo({ preview, change }: { preview?: string; change: (file: Blo
       await open(await response.blob());
     } catch { setError(true); }
   }
-  return <div>
-    <div className="flex items-center flex-wrap gap-4 rounded-lg border border-dashed border-slate-300 p-4 bg-slate-50"
+  return <div className="flex flex-1 flex-col">
+    <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 p-3 text-center bg-slate-50"
       onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); void open(e.dataTransfer.files[0]); }}>
       <div className="bg-white rounded-lg border w-16 h-16 flex items-center justify-center">
         {preview ? <img className="rounded-lg object-contain w-full h-full" src={preview} alt={t('admin.logo')}/> : <ImagePlus className="text-gray-400"/>}
       </div>
-      <div className="flex-1">
+      <div>
         <button type="button" className="link inline-flex gap-2 items-center" onClick={() => picker.current?.click()}><Upload size={15}/>{t('admin.upload')}</button>
         <p className="hint mt-1">{t('admin.formats')}</p>
       </div>
@@ -50,7 +51,7 @@ export function Logo({ preview, change }: { preview?: string; change: (file: Blo
         void open(e.target.files?.[0]); e.target.value = '';
       }} />
     </div>
-    {error && <p role="alert">{t('admin.badImage')}</p>}
+    <FieldError message={error ? t('admin.badImage') : undefined} />
     {source && <Crop source={source} cancel={() => setSource(undefined)} done={blob => {
       if (blob) change(blob); else setError(true);
       setSource(undefined);
@@ -93,7 +94,7 @@ function Crop({ source, cancel, done }: { source: HTMLCanvasElement; cancel: () 
         onChange={e => setZoom(Number(e.target.value))} /></label>
       <button type="button" className="icon" aria-label={t('admin.center')} onClick={() => { setZoom(1.7); setCrop({ x:0, y:0 }); }}><RotateCcw/></button>
     </div>
-    {empty && <p role="alert">{t('admin.badImage')}</p>}
+    <FieldError message={empty ? t('admin.badImage') : undefined} />
     <div className="flex justify-end gap-3">
       <button type="button" className="btn" onClick={cancel}>{t('common.cancel')}</button>
       <button type="button" className="btn primary" onClick={apply}>{t('admin.apply')}</button>
