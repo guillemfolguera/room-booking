@@ -202,7 +202,7 @@ export function Dropdown({
             return <li key={option.value} id={`${listId}-${index}`} role="option" aria-selected={isSelected}
               onMouseDown={event => event.preventDefault()} onClick={() => choose(index)}
               className={`flex items-baseline justify-between gap-2 px-3 py-2 text-sm sm:text-base cursor-pointer ${highlight
-                ? 'bg-blue-50 text-[#0033CC] font-medium' : isActive ? 'bg-gray-100 text-gray-900' : 'text-gray-900 hover:bg-gray-50'}`}>
+                ? 'bg-blue-50 text-[var(--primary)] font-medium' : isActive ? 'bg-gray-100 text-gray-900' : 'text-gray-900 hover:bg-gray-50'}`}>
               <span className="min-w-0 break-words">{option.label}</span>
             </li>;
           })}

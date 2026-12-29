@@ -5,9 +5,10 @@ import { baseUrl, columns, Company, db, fields, logos, logoUrl } from './model';
 import { CompanyProfileFields } from './CompanyProfileFields';
 import { Logo } from './Logo';
 import { Office } from './Office';
+import type { AdminSection } from './AdminLayout';
 
-export function Configuration({ company, saved, email, account, onOfficeSaved, share, closeShare }: {
-  account: boolean; share: boolean; onOfficeSaved: () => void; closeShare: () => void;
+export function Configuration({ company, saved, email, section, onOfficeSaved, share, closeShare }: {
+  section: AdminSection; share: boolean; onOfficeSaved: () => void; closeShare: () => void;
   company: Company; saved: (c: Company) => void; email: string;
 }) {
   const { t } = useTranslation();
@@ -53,9 +54,9 @@ export function Configuration({ company, saved, email, account, onOfficeSaved, s
     finally { setBusy(false); }
   }
   return <>
-    <Office company={company} hidden={account} share={share} closeShare={closeShare}
+    <Office company={company} hidden={section !== 'office'} share={share} closeShare={closeShare}
       saved={saved} onOfficeSaved={onOfficeSaved} />
-    <div hidden={!account}>
+    <div hidden={section !== 'account'}>
     <div className="grid gap-5 lg:grid-cols-[1.2fr_1fr] items-start">
       <form className="panel" onSubmit={submit} onChange={() => setNotice(undefined)}>
         <fieldset disabled={busy} className="space-y-5">

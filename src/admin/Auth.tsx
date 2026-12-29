@@ -55,7 +55,7 @@ export function Auth({ mode, done }: { mode: Mode; done: () => void }) {
     } finally { setBusy(false); }
   }
   if (sent) return <div className="panel mx-auto max-w-md text-center space-y-4">
-    <MailCheck size={42} className="mx-auto text-blue-700" /><h1>{t('admin.inbox')}</h1>
+    <MailCheck size={42} className="mx-auto text-[var(--primary)]" /><h1>{t('admin.inbox')}</h1>
     <p>{t(mode === 'forgot' ? 'admin.resetSent' : 'admin.confirm', { email })}</p>
     <a className="link" href="#/login">{t('admin.login')}</a>
   </div>;

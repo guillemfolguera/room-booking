@@ -2,10 +2,16 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --mint-rgb: 135 217 188;
+  --mint: rgb(var(--mint-rgb));
+  --primary: #193b67;
+  --primary-hover: #112d50;
+}
+
 @layer components {
   .page-gradient {
-    --color-halo-blue: 112 144 255;
-    --color-halo-green: 173 232 156;
+    --color-halo-blue: 119 159 225;
     --halo-opacity: 0.62;
 
     background-color: #f8faff;
@@ -14,14 +20,14 @@
         rgb(var(--color-halo-blue) / var(--halo-opacity)),
         rgb(var(--color-halo-blue) / 0) 20%),
       radial-gradient(circle at 100% 0%,
-        rgb(var(--color-halo-green) / var(--halo-opacity)),
-        rgb(var(--color-halo-green) / 0) 40%),
+        rgb(var(--mint-rgb) / var(--halo-opacity)),
+        rgb(var(--mint-rgb) / 0) 40%),
       radial-gradient(circle at 0% 100%,
         rgb(var(--color-halo-blue) / var(--halo-opacity)),
         rgb(var(--color-halo-blue) / 0) 15%),
       radial-gradient(circle at 0% 100%,
-        rgb(var(--color-halo-green) / var(--halo-opacity)),
-        rgb(var(--color-halo-green) / 0) 35%);
+        rgb(var(--mint-rgb) / var(--halo-opacity)),
+        rgb(var(--mint-rgb) / 0) 35%);
   }
 }
 

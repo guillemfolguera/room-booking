@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ca">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paletes del calendari</title>
+<style>
+* { box-sizing:border-box }
+body { margin:0; color:#17263a; font:16px/1.5 system-ui; background:#fff }
+header { padding:24px 4vw }
+h1,h2,p { margin:0 0 14px }
+h1 { font-size:22px }
+nav, .row { display:flex; flex-wrap:wrap; gap:12px; align-items:center }
+button { font:inherit; background:white; border:1px solid #ccd5de; padding:10px 15px; border-radius:10px; cursor:pointer; text-align:left }
+button[aria-pressed=true] { outline:2px solid #17263a; outline-offset:2px }
+i { display:inline-block; width:19px; height:19px; border-radius:50%; vertical-align:middle; margin-right:4px }
+small { display:block; font:13px monospace; margin-top:6px; color:#41536a }
+main { display:flex; min-height:560px; background:radial-gradient(circle at 100% 0%, var(--blue),transparent 20%),radial-gradient(circle at 100% 0%,var(--green),transparent 40%),radial-gradient(circle at 0% 100%,var(--blue),transparent 15%),radial-gradient(circle at 0% 100%,var(--green),transparent 35%),#f8faff }
+aside { background:#17263a; color:white; padding:24px 12px; width:170px }
+aside div { padding:12px; border-radius:8px }
+aside div:first-child { background:#36587d }
+section { width:min(720px,90%); margin:48px auto; padding:0 16px }
+article { background:white; padding:24px; border:1px solid #dfe7ef; border-radius:15px; margin:18px 0 }
+.row { justify-content:space-between }
+.cta,b { background:var(--primary); color:white; padding:10px 16px; border-radius:8px; font-size:14px; font-weight:600 }
+.days { display:grid; grid-template-columns:repeat(7,1fr); gap:5px; text-align:center }
+.days span { padding:8px 0; border-radius:6px; border:1px solid #dde4ee }
+.days span:nth-child(-n+5) { color:var(--primary); background:color-mix(in srgb,var(--primary) 7%,white); border-color:currentColor; font-weight:600 }
+.agenda { display:grid; grid-template-columns:auto 1fr 1fr; gap:8px; align-items:center; font-size:14px }
+.agenda div { text-align:center }
+.agenda b { padding:12px; overflow-wrap:anywhere }
+@media(max-width:760px) { aside { display:none } section { padding:0 } article { padding:14px } }
+</style>
+<header>
+  <h1>Tria una paleta per veure-la al panell i al calendari</h1>
+  <nav></nav>
+</header>
+<main>
+  <aside><div>Oficina</div><div>Compte</div></aside>
+  <section>
+    <div class="row"><h2>Configuració de l’oficina</h2><span class="cta">Comparteix el calendari</span></div>
+    <article>
+      <p>Dies d’obertura de l’oficina</p>
+      <div class="days"><span>dl</span><span>dt</span><span>dc</span><span>dj</span><span>dv</span><span>ds</span><span>dg</span></div>
+    </article>
+    <article>
+      <p>Calendari de reserves</p>
+      <div class="agenda">
+        <div></div><div>Barcelona</div><div>Girona</div>
+        <time>09:00</time><b>Reunió d’equip</b><div></div>
+        <time>10:00</time><div></div><b>Disseny</b>
+        <time>11:00</time><b>Projectes</b><b>Seguiment</b>
+      </div>
+    </article>
+  </section>
+</main>
+<script>
+const palettes = [
+  ['Marí i menta', '#193B67', '#87D9BC', '#779FE1'],
+  ['Petroli i verd aigua', '#174B59', '#9BD6C5', '#71ACC6'],
+  ['Índigo i pistatxo', '#30386B', '#B7D990', '#969DEB'],
+  ['Actual', '#0033CC', '#ADE89C', '#7090FF']
+];
+const menu = document.querySelector('nav');
+const preview = document.querySelector('main');
+for (const [name, primary, accent, blue] of palettes) {
+  const button = document.createElement('button');
+  button.innerHTML = `<i style="background:${primary}"></i><i style="background:${accent}"></i> ${name}<small>${primary} · ${accent}</small>`;
+  button.onclick = () => {
+    for (const option of menu.children) option.setAttribute('aria-pressed', String(option === button));
+    preview.style.setProperty('--primary', primary);
+    preview.style.setProperty('--blue', blue + '9e');
+    preview.style.setProperty('--green', accent + '9e');
+  };
+  menu.append(button);
+}
+menu.firstElementChild.click();
+</script>
+</html>

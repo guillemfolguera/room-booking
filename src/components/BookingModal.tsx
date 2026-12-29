@@ -197,8 +197,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
             <button
               onClick={handleSave}
               disabled={saving || staleEdit}
-             className="flex-1 px-3 sm:px-4 py-2 text-white rounded-md hover:opacity-80 transition-colors text-sm sm:text-base disabled:opacity-50 disabled:cursor-not-allowed"
-             style={{ backgroundColor: '#0033CC' }}
+             className="flex-1 px-3 sm:px-4 py-2 text-white rounded-md bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-colors text-sm sm:text-base disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {t(saving ? 'common.saving' : 'common.save')}
             </button>

@@ -570,11 +570,16 @@ try {
   await officeLabel.waitFor({ state: 'hidden' });
   const bar = page.locator('.save-bar');
   assert.equal(await bar.count(), 0);
+  const officeContent = page.locator('.office-content');
+  const bottomPadding = () => officeContent.evaluate(element => parseFloat(getComputedStyle(element).paddingBottom));
+  assert.equal(await bottomPadding(), 0);
   const opening = hourField(schedule, ca.admin.open);
   await selectHour(opening, '07:00');
+  assert.equal(await bottomPadding(), (await bar.boundingBox()).height);
   await bar.getByRole('button', { name: ca.common.cancel }).click();
   assert.equal(await opening.textContent(), '09:00');
   assert.equal(await bar.count(), 0);
+  assert.equal(await bottomPadding(), 0);
   await selectHour(opening, '08:00');
   assert.equal(await page.locator('.sidebar').getByRole('button', { name: ca.admin.shareTab }).count(), 0);
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
@@ -603,6 +608,15 @@ try {
   assert.equal(file.suggestedFilename(), 'calendar-qr.png');
   await page.keyboard.press('Escape');
   assert.equal(await opening.textContent(), '08:00');
+  const contactNav = sidebar.getByRole('link', { name: ca.admin.contact, exact: true });
+  await contactNav.click();
+  await heading(ca.admin.contact);
+  assert.equal(new URL(page.url()).hash, '#/contact');
+  assert.equal(await contactNav.getAttribute('aria-current'), 'page');
+  assert.equal(await page.locator('main :visible').count(), 0);
+  await share.click();
+  await heading(ca.admin.shareTab);
+  await button(ca.common.close).click();
   await page.getByRole('link', { name:ca.admin.profile }).click();
   await heading(ca.admin.profile);
   await bar.waitFor({ state: 'hidden' });
@@ -736,8 +750,11 @@ try {
     window.scrollTo(0, document.documentElement.scrollHeight);
     const table = head.closest('table');
     const header = document.querySelector('.workspace-header');
-    return head.getBoundingClientRect().bottom <= table.getBoundingClientRect().bottom + 1 &&
-      head.getBoundingClientRect().top < header.getBoundingClientRect().bottom;
+    const tableBounds = table.getBoundingClientRect();
+    const headBounds = head.getBoundingClientRect();
+    const stickyTop = Math.max(tableBounds.top, header.getBoundingClientRect().bottom);
+    const expectedTop = Math.min(stickyTop, tableBounds.bottom - headBounds.height);
+    return Math.abs(headBounds.top - expectedTop) <= 1;
   }));
   await page.setViewportSize({ width: 390, height: 844 });
   const deletedRoom = { ...rooms[0] };

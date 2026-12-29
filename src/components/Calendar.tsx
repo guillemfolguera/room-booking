@@ -177,8 +177,8 @@ const CurrentTimeIndicator: React.FC<{ currentDate: DateTime }> = ({ currentDate
         transform: 'translateY(-50%)',
         height: `${lineHeight}px`,
         width: lineWidth,
-        backgroundColor: '#acfcbf',
-        boxShadow: '0 0 2px rgba(172, 252, 191, 0.5)'
+        backgroundColor: 'var(--mint)',
+        boxShadow: '0 0 2px rgb(var(--mint-rgb) / 0.5)'
       }}
     >
       {/* Small time indicator on the left - same green as the today/tomorrow
@@ -194,8 +194,8 @@ const CurrentTimeIndicator: React.FC<{ currentDate: DateTime }> = ({ currentDate
         className="sticky left-0 w-fit text-xs rounded"
         style={{
           marginTop: `${(lineHeight - TIME_BADGE_HEIGHT_PX) / 2}px`,
-          backgroundColor: '#acfcbf',
-          color: '#0b3d1c',
+          backgroundColor: 'var(--mint)',
+          color: 'var(--primary)',
           fontSize: '10px',
           lineHeight: `${TIME_BADGE_HEIGHT_PX}px`,
           paddingLeft: '8px',
@@ -484,7 +484,7 @@ export const Calendar = ({ office, rooms, bookings, saveBooking, archiveBooking 
         <h2 className="flex flex-wrap justify-center items-center gap-1 sm:gap-3 w-full max-w-sm text-center text-sm sm:text-base md:text-lg font-medium text-gray-900">
           <span>{currentDate.setLocale(i18n.resolvedLanguage ?? 'en').toLocaleString(DateTime.DATE_HUGE)}</span>
           {dateLabel && (
-            <span className="px-2 py-0.5 rounded-full text-xs bg-[#acfcbf] text-[#0b3d1c]">
+            <span className="px-2 py-0.5 rounded-full text-xs bg-[var(--mint)] text-[var(--primary)]">
               {t(dateLabel === 'today' ? 'calendar.today' : 'calendar.tomorrow')}
             </span>
           )}
@@ -655,7 +655,7 @@ export const Calendar = ({ office, rooms, bookings, saveBooking, archiveBooking 
                               <div
                                 key={booking.id}
                                 className={`booking-chip-enter absolute inset-x-0 top-0 ${endsOnHour ? 'bottom-px' : 'bottom-[2px]'} flex flex-col items-center justify-center overflow-hidden px-2`}
-                                style={{ backgroundColor: '#0033CC', borderRadius: `${CHIP_RADIUS_PX}px` }}
+                                style={{ backgroundColor: 'var(--primary)', borderRadius: `${CHIP_RADIUS_PX}px` }}
                               >
                                 {isShort ? (
                                   <div className="truncate whitespace-nowrap overflow-hidden text-ellipsis text-xs leading-tight max-w-full">

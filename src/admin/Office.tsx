@@ -1,4 +1,4 @@
-import { useEffect, useState, FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, FormEvent } from 'react';
 import { Clock3 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Company, db, fields, focusInvalidField, Settings, validSchedule } from './model';
@@ -38,6 +38,7 @@ export function Office({ company, saved, onOfficeSaved, hidden, share, closeShar
   const [attempt, retry] = useState(0);
   const [prompt, setPrompt] = useState(true);
   const [setupError, setSetupError] = useState<typeof error>();
+  const saveBarRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const controller = new AbortController();
     void db.from('rooms').select('id,name,capacity,position,status,updated_at')
@@ -68,6 +69,24 @@ export function Office({ company, saved, onOfficeSaved, hidden, share, closeShar
   const scheduleRequirements = { complete: false, workingDays: initial.working_days.length > 0 };
   const invalidSchedule = scheduleChanged && !validSchedule(office, scheduleRequirements);
   const dirty = scheduleChanged || changes.length > 0;
+  const showSaveBar = dirty && !hidden;
+
+  useLayoutEffect(() => {
+    const bar = saveBarRef.current;
+    const officeContent = bar?.parentElement;
+    if (!bar || !officeContent) return;
+
+    const reserveSpace = () => {
+      officeContent.style.setProperty('--save-bar-height', `${bar.getBoundingClientRect().height}px`);
+    };
+    reserveSpace();
+    const observer = new ResizeObserver(reserveSpace);
+    observer.observe(bar, { box: 'border-box' });
+    return () => {
+      observer.disconnect();
+      officeContent.style.removeProperty('--save-bar-height');
+    };
+  }, [showSaveBar]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -156,7 +175,7 @@ export function Office({ company, saved, onOfficeSaved, hidden, share, closeShar
   }
 
   return <>
-    <div hidden={hidden}>
+    <div className="office-content" hidden={hidden}>
       <form className="space-y-5" id="office-form" noValidate onSubmit={submit}>
         <section className="panel">
           <fieldset disabled={busy || !original} className="space-y-5">
@@ -172,7 +191,7 @@ export function Office({ company, saved, onOfficeSaved, hidden, share, closeShar
           : error ? <p role="alert">{t('admin.failed')} <button type="button" className="link" onClick={() => retry(attempt+1)}>{t('common.retry')}</button></p>
           : <p role="status">{t('admin.loading')}</p>}
       </form>
-      {dirty && <div className="save-bar">
+      {showSaveBar && <div className="save-bar" ref={saveBarRef}>
         <div>
           {error ? <p role="alert">{t(`admin.${error}`)}</p> : <span>{t('admin.pending')}</span>}
           <button className="btn ml-auto" disabled={busy} onClick={() => {

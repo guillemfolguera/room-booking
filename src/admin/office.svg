@@ -44,7 +44,7 @@
     <rect x="3" y="6" width="75" height="74" rx="13" fill="#b3cafa"/>
     <rect width="75" height="74" rx="13" fill="white" stroke="#1849c3" stroke-width="2"/>
     <path d="M1 22h73M19-4v15M56-4v15" stroke="#1849c3" stroke-width="4" stroke-linecap="round"/>
-    <circle cx="38" cy="47" r="16" fill="#acfcbf"/>
+    <circle cx="38" cy="47" r="16" fill="#87d9bc"/>
     <path d="M30 46l6 6 11-12" stroke="#085738" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
 </svg>

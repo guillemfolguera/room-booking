@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Building2, CalendarDays, CircleUserRound, Link2, LogOut } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { CalendarDays, LogOut } from 'lucide-react';
 import type { User } from '@supabase/supabase-js';
 import { useTranslation } from 'react-i18next';
+import { AdminLayout } from './AdminLayout';
 import { Auth } from './Auth';
 import { Company, db, loadCompany } from './model';
 import { Configuration } from './Configuration';
@@ -15,11 +16,8 @@ export default function Portal({ route }: { route: string }) {
   const [attempt, retry] = useState(0);
   const [reset, setReset] = useState(() => new URLSearchParams(location.search).has('recovery') ||
     new URLSearchParams(location.hash.slice(1)).get('type') === 'recovery');
-  const account = route === '#/account';
+  const section = route === '#/contact' ? 'contact' : route === '#/account' ? 'account' : 'office';
   const [share, setShare] = useState(false);
-  const sidebar = useRef<HTMLElement>(null);
-  const workspaceHeader = useRef<HTMLElement>(null);
-  const [sidebarDismissed, setSidebarDismissed] = useState(false);
   useEffect(() => {
     const { data } = db.auth.onAuthStateChange((event, session) => {
       if (event === 'PASSWORD_RECOVERY') setReset(true);
@@ -29,7 +27,6 @@ export default function Portal({ route }: { route: string }) {
   }, []);
   useEffect(() => {
     setShare(false);
-    setSidebarDismissed(false);
     setFailed(false);
     setCompany(undefined);
     if (!user || reset) return;
@@ -49,34 +46,10 @@ export default function Portal({ route }: { route: string }) {
   }, [i18n, language]);
 
   useEffect(() => {
-    if (user && !reset && !account && route !== '#/admin') location.replace('#/admin');
-  }, [user, reset, account, route]);
-
-  useEffect(() => {
-    function dismiss(event: KeyboardEvent) {
-      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('.workspace dialog[open]')) return;
-      if (sidebar.current?.matches(':hover, :has(:focus-visible)')) setSidebarDismissed(true);
-    }
-    window.addEventListener('keydown', dismiss);
-    return () => window.removeEventListener('keydown', dismiss);
-  }, []);
+    if (user && !reset && section === 'office' && route !== '#/admin') location.replace('#/admin');
+  }, [user, reset, section, route]);
 
   const active = company?.status === 'active' && user && !reset;
-  const workspaceVisible = Boolean(ready && active && !failed);
-  useLayoutEffect(() => {
-    if (!workspaceVisible) return;
-    const header = workspaceHeader.current;
-    const workspace = header?.parentElement;
-    if (!header || !workspace) return;
-
-    const measure = () => {
-      workspace.style.setProperty('--workspace-header-height', `${header.getBoundingClientRect().height}px`);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(header);
-    return () => observer.disconnect();
-  }, [workspaceVisible]);
 
   if (!ready) return null;
   const access = route === '#/register' ? 'register' : route === '#/forgot' ? 'forgot' : 'login';
@@ -93,35 +66,12 @@ export default function Portal({ route }: { route: string }) {
     setReset(false);
     location.hash = '/login';
   }
-  if (active && !failed) return <div className={account ? 'portal workspace page-gradient' : 'portal workspace page-gradient workspace-office'}>
-    <aside className="sidebar" ref={sidebar} data-dismissed={sidebarDismissed}
-      onPointerEnter={() => setSidebarDismissed(false)}
-      onFocus={() => setSidebarDismissed(false)}>
-      <nav>
-        <a aria-current={!account ? 'page' : undefined} aria-label={t('admin.office')} href="#/admin">
-          <Building2 aria-hidden="true" /><span aria-hidden="true">{t('admin.office')}</span>
-        </a>
-        <a aria-current={account ? 'page' : undefined} aria-label={t('admin.profile')} href="#/account">
-          <CircleUserRound aria-hidden="true" /><span aria-hidden="true">{t('admin.profile')}</span>
-        </a>
-      </nav>
-      <button type="button" className="signout" aria-label={t('admin.logout')} onClick={logout}>
-        <LogOut aria-hidden="true" /><span aria-hidden="true">{t('admin.logout')}</span>
-      </button>
-    </aside>
-    <header className="workspace-header" ref={workspaceHeader}>
-      <div>
-        <h1>{t(account ? 'admin.profile' : 'admin.officeSettings')}</h1>
-        <button type="button" className="btn primary" onClick={() => setShare(true)} aria-haspopup="dialog">
-          <Link2 aria-hidden="true" />{t('admin.shareTab')}
-        </button>
-      </div>
-    </header>
-    <main className="dashboard">
+  if (active && !failed) return (
+    <AdminLayout section={section} onShareCalendar={() => setShare(true)} onLogout={logout}>
       <Configuration key={company.id} company={company} email={user.email ?? ''} saved={setCompany}
-        account={account} share={share} closeShare={() => setShare(false)} onOfficeSaved={() => setShare(true)} />
-    </main>
-  </div>;
+        section={section} share={share} closeShare={() => setShare(false)} onOfficeSaved={() => setShare(true)} />
+    </AdminLayout>
+  );
   return <div className="portal">
     <header className="bg-white border-b border-gray-200">
       <div className="mx-auto max-w-5xl px-4 sm:px-7 flex flex-wrap items-center gap-x-6">
