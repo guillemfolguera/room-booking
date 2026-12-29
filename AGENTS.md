@@ -16,6 +16,7 @@ Read the documents relevant to the task. Record confirmed decisions and observed
 ## Working agreements
 
 - Communicate with the owner in Catalan. Write code, identifiers and technical documentation in English. Use shared translation keys for all website and app copy, including accessible labels, errors and confirmations. Update each locale in `src/i18n/locales` when adding keys.
+- When adding a language, include every automated email template. When adding an email, cover all supported languages. Follow the [email localization rules](docs/ARCHITECTURE.md#email-localization) and verify full English fallback.
 - Use the Supabase project configured for this repository when verifying integrations.
 - Keep local credentials in the ignored `.env`. Use empty values for keys and tokens in `.env.example`. The personal access token for MCP must stay out of frontend variables and bundles.
 - Keep database migrations in the repository. Treat remote migration and deployment as separate tasks from local edits.

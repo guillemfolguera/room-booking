@@ -12,16 +12,26 @@ Supabase Auth handles email and password registration and bcrypt password hashin
 
 ## Support email
 
-The [support email dispatch migration](../supabase/migrations/20261229192224_schedule_support_emails.sql) uses a trigger on the outbox to invoke the [Edge Function](../supabase/functions/send-support-emails/index.ts) through an asynchronous `pg_net` webhook. The request starts after the ticket and outbox row commit. It uses a dedicated bearer secret and contains no ticket data. The worker claims a batch with a two-minute lease and sends one plain-text notification per request through Brevo. The destination comes from server configuration and the request author's address is used as Reply-To. The worker uses the request ID as Brevo's idempotency key. A successful send records acceptance by Brevo. Brevo provides delivery and bounce events.
+The [support email dispatch migration](../supabase/migrations/20261229192224_schedule_support_emails.sql) uses a trigger on the outbox to invoke the [Edge Function](../supabase/functions/send-support-emails/index.ts) through one asynchronous `pg_net` webhook per ticket after commit. It uses a dedicated bearer secret and contains no ticket data. The worker claims a batch with a two-minute lease and sends plain-text emails through Brevo using each delivery ID as its idempotency key. A successful send records acceptance by Brevo.
+
+The [shared support email migration](../supabase/migrations/20261229235500_shared_support_email.sql) queues one receipt addressed to the confirmed requester. SUPPORT_EMAIL_FROM is the sender. SUPPORT_EMAIL_TO is the Reply-To and receives a blind copy unless it matches the requester. The receipt includes the title, original message and short reference in the company language with English fallback. If the requester has no confirmed address, only support receives an internal notice.
 
 The [Cron removal migration](../supabase/migrations/20261229214325_remove_support_email_cron.sql) removes periodic checks. If delivery fails, the ticket and outbox row are preserved. An eligible pending notification can be picked up on a later webhook invocation or an operator-triggered run of the worker.
+
+Support delivery is enabled on the configured project. Staff should use Reply All on the blind copy and check that only the requester is addressed. Verify threading with distinct mailboxes when setting up the support domain.
 
 To enable delivery in an environment:
 
 1. Apply the support email migrations and deploy the `send-support-emails` Edge Function using its checked-in configuration.
 2. Verify a sender in Brevo and set `BREVO_API_KEY`, `SUPPORT_EMAIL_FROM`, `SUPPORT_EMAIL_TO` and `SUPPORT_EMAIL_WORKER_SECRET` as Edge Function secrets. Use an independently generated high-entropy worker secret.
 3. Store the Supabase API URL in Vault as `support_email_project_url` and the matching worker secret as `support_email_worker_secret`. Adding both Vault entries enables webhook dispatch.
-4. Submit a test support request, verify that it reaches the configured mailbox and check the reply recipient in the mail interface used by support staff.
+4. Submit a test request from a separate confirmed address. Verify receipt in both mailboxes and check the reply recipient and thread in the mail interface used by support staff.
+
+### Brevo delivery webhook
+
+Deploy [brevo-delivery](../supabase/functions/brevo-delivery/index.ts) with a dedicated BREVO_DELIVERY_SECRET. Configure a transactional email webhook in Brevo for the function URL with matching bearer authentication, batching disabled and events delivered, deferred, softBounce, hardBounce, invalid and blocked. The webhook is configured on the connected account. It excludes opens and clicks.
+
+The sender includes the delivery UUID in X-Mailin-custom so callbacks can arrive before the send response. The receiver falls back to the provider message ID when this header is missing. Only matching support recipients update delivery status. An event does not trigger a resend.
 
 ## Shared calendar
 
@@ -40,3 +50,11 @@ The [Netlify configuration](../netlify.toml) specifies `npm run build` and `dist
 The public site and booking platform share i18next and react-i18next. Components use translation keys. English is bundled as the fallback. Other dictionaries load on demand. The calendar uses the company language (`office.language_code`) returned by `get_calendar`. Realtime propagates changes to open sessions. Office time zones and user-entered content are independent of interface language.
 
 To add a language, translate a copy of [en.json](../src/i18n/locales/en.json) under its language code, preserve interpolation variables, adapt plural forms and deploy the dictionary. Vite discovers JSON files automatically. Then insert the code and native name into `public.languages`. Registration and settings should query active entries ordered by `native_name`. Use the same keys for labels, validation and accessible names. Keep errors as keys in state so an open form can change languages.
+
+### Email localization
+
+Apply this rule to every automated product email, including account confirmation, password recovery, support and future notifications, wherever the template is hosted. When adding a language, review and translate every template. When adding a template, provide a complete English version and translations for all supported languages.
+
+Use the recipient's language when available. If the language is unknown, the template is unavailable or any required translation is missing or blank, use English for the entire email, including the subject and action labels. Preserve user-entered content, identifiers and links. Verify both localized delivery and full English fallback for each email flow.
+
+For support receipts, translate all fields of `receipts.en` under the same language code in [send-support-emails](../supabase/functions/send-support-emails/index.ts) and deploy the Edge Function separately.

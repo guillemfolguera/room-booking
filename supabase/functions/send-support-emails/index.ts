@@ -1,12 +1,80 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
 
 type SupportEmail = {
+  delivery_id?: string;
+  kind: 'internal' | 'receipt' | 'shared';
+  language_code: string | null;
   request_id: string;
   attempt: number;
   reply_to: string | null;
   subject: string;
   message: string;
 };
+
+const receipts = {
+  ca: {
+    subject: 'Hem rebut el teu tiquet',
+    greeting: 'Hola,',
+    body: 'Gràcies per contactar amb nosaltres. Revisarem la teva consulta i et respondrem en aquest mateix fil de correu.',
+    signature: 'L’equip de suport',
+    original: 'El teu missatge',
+  },
+  es: {
+    subject: 'Hemos recibido tu solicitud',
+    greeting: 'Hola:',
+    body: 'Gracias por ponerte en contacto con nosotros. Revisaremos tu consulta y te responderemos en este mismo hilo de correo.',
+    signature: 'El equipo de soporte',
+    original: 'Tu mensaje',
+  },
+  en: {
+    subject: 'We received your support request',
+    greeting: 'Hi,',
+    body: 'Thanks for getting in touch. We’ll review your request and reply in this email thread.',
+    signature: 'The support team',
+    original: 'Your message',
+  },
+};
+
+const receiptTranslations = new Map(Object.entries(receipts));
+const receiptFields = Object.keys(receipts.en) as (keyof typeof receipts.en)[];
+
+function receiptFor(language: string | null) {
+  const translation = receiptTranslations.get(language ?? 'en');
+  if (!translation || !receiptFields.every(field => translation[field]?.trim())) {
+    return receipts.en;
+  }
+  return translation;
+}
+
+function composeEmail(email: SupportEmail, inbox: string) {
+  const title = email.subject.replace(/[\r\n]+/g, ' ');
+  const reference = '#' + email.request_id.slice(0, 8).toUpperCase();
+  if (email.kind === 'internal') {
+    return {
+      subject: `[Support ${reference}] ${title}`,
+      textContent: `${email.message}\n\nSupport request ${email.request_id}`,
+      ...(email.reply_to && { replyTo: { email: email.reply_to } }),
+      messageVersions: [{ to: [{ email: inbox }] }],
+    };
+  }
+
+  if (!email.reply_to) throw new Error('Missing receipt recipient');
+  const requester = email.reply_to.trim();
+  const copySupport = email.kind === 'shared' && requester.toLowerCase() !== inbox.trim().toLowerCase();
+  const copy = receiptFor(email.language_code);
+  return {
+    subject: `${copy.subject} [${reference}] – ${title}`,
+    textContent: [
+      copy.greeting, copy.body, copy.signature,
+      `---\n${copy.original} · ${reference}\n${title}`, email.message,
+    ].join('\n\n'),
+    replyTo: { email: inbox },
+    messageVersions: [{
+      to: [{ email: requester }],
+      ...(copySupport && { bcc: [{ email: inbox }] }),
+    }],
+  };
+}
 
 Deno.serve(async (request) => {
   if (request.method !== 'POST') return new Response(null, { status: 405 });
@@ -33,6 +101,7 @@ Deno.serve(async (request) => {
   }
 
   const results = await Promise.all(emails.map(async (email) => {
+    const deliveryId = email.delivery_id ?? email.request_id;
     let messageId: string | null = null;
     let deliveryError: string | null = null;
     try {
@@ -42,11 +111,8 @@ Deno.serve(async (request) => {
         signal: AbortSignal.timeout(10000),
         body: JSON.stringify({
           sender: { email: sender },
-          subject: `[Support] ${email.subject.replace(/[\r\n]+/g, ' ')}`,
-          textContent: `Support request ${email.request_id}\n\n${email.message}`,
-          headers: { idempotencyKey: email.request_id },
-          ...(email.reply_to && { replyTo: { email: email.reply_to } }),
-          messageVersions: [{ to: [{ email: recipient }] }],
+          headers: { idempotencyKey: deliveryId, 'X-Mailin-custom': `support:${deliveryId}` },
+          ...composeEmail(email, recipient),
         }),
       });
       const result = await response.json().catch(() => null);
@@ -60,7 +126,7 @@ Deno.serve(async (request) => {
     }
 
     const { error: finishError } = await db.rpc('finish_support_email', {
-      p_request_id: email.request_id,
+      p_request_id: deliveryId,
       p_attempt: email.attempt,
       p_message_id: messageId,
       p_error: deliveryError,

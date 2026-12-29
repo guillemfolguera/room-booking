@@ -14,6 +14,8 @@ The [support migration](../supabase/migrations/20261229121511_support_requests.s
 
 The [support email migration](../supabase/migrations/20261229190841_support_email_outbox.sql) queues each new request in the same transaction and captures the administrator's email at submission time. It is deployed to the configured project. Requests already stored before the migration are excluded. Only the service role can claim or finish email deliveries through the worker RPCs. The queue retains the last error, attempt count, acceptance timestamp and provider message ID when available. Jobs with five attempts and no acceptance timestamp need operator review after their lease expires.
 
+The [shared email migration](../supabase/migrations/20261229235500_shared_support_email.sql) queues one delivery per new ticket using the request UUID as delivery ID. The row captures the company language and requester address. Confirmed addresses receive a shared receipt with support in BCC. Otherwise the worker sends an internal notice only. Earlier internal and receipt rows retain their original routing for retries. Acceptance is tracked per send, not per recipient.
+
 Supabase Auth enforces email uniqueness for email and password accounts. The unique constraint on `clients.auth_user_id` limits each account to one company. Company names may repeat. Use `clients.id` to identify a company.
 
 The [booking version migration](../supabase/migrations/20261226194302_booking_versions.sql) requires the original `updated_at` timestamp for edits, moves and cancellations. Pass its exact string to the RPC as `p_expected_updated_at` to preserve microseconds. The database checks it in the update itself and advances it on every write. A stale request returns HTTP 409 (`PT409`). Reload the calendar before trying again. Direct booking updates are restricted to keep this check mandatory for app users.
@@ -27,6 +29,10 @@ The [room ordering migration](../supabase/migrations/20261226201801_swap_room_po
 The [office save migration](../supabase/migrations/20261226221135_save_office.sql) saves the office schedule and pending room changes in one transaction. It checks revision timestamps and uses the signed-in administrator's permissions. Confirming a room deletion submits only the saved schedule and the target room with archived status through the same RPC.
 
 The [calendar setup migration](../supabase/migrations/20261227190607_calendar_setup.sql) allows a blank schedule on new companies. The [partial office hours migration](../supabase/migrations/20261228221745_partial_office_hours.sql) allows each schedule field to be saved or cleared independently. The database validates any supplied time zone and weekdays, and closing must follow opening when both hours are set. The guest RPCs require a complete schedule and an active room. The office save function serializes changes per company and rejects archiving the last active room.
+
+## Support delivery status
+
+The [delivery status migration](../supabase/migrations/20261230001000_support_delivery_status.sql) stores the latest Brevo event per delivery ID and recipient role (customer or support) in `private.support_email_delivery_status`. Join on `support_email_outbox.delivery_id` to find the ticket. The service role records the status, provider event time and optional error reason. Older and duplicate events are ignored. At equal timestamps, permanent failures take precedence over delivery, then temporary failures. A missing row means no matching event has been recorded. The outbox acceptance timestamp is independent of delivery.
 
 ## Live updates
 
