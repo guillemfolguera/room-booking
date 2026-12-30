@@ -12,9 +12,7 @@ The [initial migration](../supabase/migrations/20261226191715_room_booking.sql) 
 
 The [support migration](../supabase/migrations/20261229121511_support_requests.sql) stores a UUID, client ID, subject, message and creation timestamp. Administrators can only insert requests for their own active company. The current administrator email can be resolved through clients.auth_user_id and auth.users. Follow-up happens outside the app.
 
-The [support email migration](../supabase/migrations/20261229190841_support_email_outbox.sql) queues each new request in the same transaction and captures the administrator's email at submission time. It is deployed to the configured project. Requests already stored before the migration are excluded. Only the service role can claim or finish email deliveries through the worker RPCs. The queue retains the last error, attempt count, acceptance timestamp and provider message ID when available. Jobs with five attempts and no acceptance timestamp need operator review after their lease expires.
-
-The [shared email migration](../supabase/migrations/20261229235500_shared_support_email.sql) queues one delivery per new ticket using the request UUID as delivery ID. The row captures the company language and requester address. Confirmed addresses receive a shared receipt with support in BCC. Otherwise the worker sends an internal notice only. Earlier internal and receipt rows retain their original routing for retries. Acceptance is tracked per send, not per recipient.
+The [support outbox](../supabase/migrations/20261230020000_consolidate_support_outbox.sql) queues one row per new request in the same transaction. The row captures the confirmed requester address and company language. Confirmed addresses receive a receipt with support in BCC. A null address routes the notice to support only. Only the service role can claim or finish jobs through the worker RPCs.
 
 Supabase Auth enforces email uniqueness for email and password accounts. The unique constraint on `clients.auth_user_id` limits each account to one company. Company names may repeat. Use `clients.id` to identify a company.
 
@@ -32,7 +30,7 @@ The [calendar setup migration](../supabase/migrations/20261227190607_calendar_se
 
 ## Support delivery status
 
-The [delivery status migration](../supabase/migrations/20261230001000_support_delivery_status.sql) stores the latest Brevo event per delivery ID and recipient role (customer or support) in `private.support_email_delivery_status`. Join on `support_email_outbox.delivery_id` to find the ticket. The service role records the status, provider event time and optional error reason. Older and duplicate events are ignored. At equal timestamps, permanent failures take precedence over delivery, then temporary failures. A missing row means no matching event has been recorded. The outbox acceptance timestamp is independent of delivery.
+The [outbox status migration](../supabase/migrations/20261230040000_claim_support_email_by_status.sql) starts each new send in `queued`. The worker atomically moves it to `pending` before calling Brevo. Only a queued row can be claimed, which prevents duplicate sends. The customer send stays pending until Brevo reports `delivered` or `failed`, or the worker records a send failure. The outbox ignores callbacks for the support copy and older or duplicate callbacks. Technical send errors are recorded in the worker logs. Brevo provides delivery error details.
 
 ## Live updates
 

@@ -1,11 +1,10 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
 
 type SupportEmail = {
-  delivery_id?: string;
   kind: 'internal' | 'receipt' | 'shared';
   language_code: string | null;
   request_id: string;
-  attempt: number;
+  claimed_at: string;
   reply_to: string | null;
   subject: string;
   message: string;
@@ -94,45 +93,52 @@ Deno.serve(async (request) => {
   }
 
   const db = createClient(url, serviceRole, { auth: { persistSession: false } });
-  const { data: emails, error } = await db.rpc('claim_support_emails').returns<SupportEmail[]>();
+  const payload = await request.json().catch(() => null);
+  const requestId = payload?.request_id;
+  if (typeof requestId !== 'string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(requestId)) {
+    return new Response(null, { status: 400 });
+  }
+  const { data: email, error } = await db.rpc('claim_support_email', { p_request_id: requestId })
+    .returns<SupportEmail[]>().maybeSingle();
   if (error) {
     console.error('Could not claim support emails', error.code);
     return new Response(null, { status: 503 });
   }
 
-  const results = await Promise.all(emails.map(async (email) => {
-    const deliveryId = email.delivery_id ?? email.request_id;
-    let messageId: string | null = null;
-    let deliveryError: string | null = null;
-    try {
-      const response = await fetch('https://api.brevo.com/v3/smtp/email', {
-        method: 'POST',
-        headers: { 'api-key': apiKey, 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(10000),
-        body: JSON.stringify({
-          sender: { email: sender },
-          headers: { idempotencyKey: deliveryId, 'X-Mailin-custom': `support:${deliveryId}` },
-          ...composeEmail(email, recipient),
-        }),
-      });
-      const result = await response.json().catch(() => null);
-      if (response.ok) {
-        messageId = result?.messageIds?.[0] ?? result?.messageId ?? null;
-      } else if (result?.code !== 'duplicate_parameter' || !result?.message?.includes('idempotency')) {
-        deliveryError = `brevo_http_${response.status}`;
-      }
-    } catch {
-      deliveryError = 'brevo_request_failed';
-    }
+  if (!email) return Response.json({ processed: 0, accepted: 0 });
 
-    const { error: finishError } = await db.rpc('finish_support_email', {
-      p_request_id: deliveryId,
-      p_attempt: email.attempt,
-      p_message_id: messageId,
-      p_error: deliveryError,
+  const deliveryId = email.request_id;
+  let messageId: string | null = null;
+  let deliveryError: string | null = null;
+  try {
+    const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: { 'api-key': apiKey, 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(10000),
+      body: JSON.stringify({
+        sender: { email: sender },
+        headers: { idempotencyKey: deliveryId, 'X-Mailin-custom': `support:${deliveryId}` },
+        ...composeEmail(email, recipient),
+      }),
     });
-    if (finishError) console.error('Could not record support email result', finishError.code);
-    return !finishError && deliveryError === null;
-  }));
-  return Response.json({ processed: results.length, accepted: results.filter(Boolean).length });
+    const result = await response.json().catch(() => null);
+    if (response.ok) {
+      messageId = result?.messageIds?.[0] ?? result?.messageId ?? null;
+    } else if (result?.code !== 'duplicate_parameter' || !result?.message?.includes('idempotency')) {
+      deliveryError = `brevo_http_${response.status}`;
+    }
+  } catch {
+    deliveryError = 'brevo_request_failed';
+  }
+
+  if (deliveryError) console.error('Support email send failed', deliveryId, deliveryError);
+
+  const { error: finishError } = await db.rpc('finish_support_email', {
+    p_request_id: deliveryId,
+    p_claimed_at: email.claimed_at,
+    p_message_id: messageId,
+    p_error: deliveryError,
+  });
+  if (finishError) console.error('Could not record support email result', finishError.code);
+  return Response.json({ processed: 1, accepted: Number(!finishError && deliveryError === null) });
 });

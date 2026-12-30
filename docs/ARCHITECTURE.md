@@ -12,11 +12,11 @@ Supabase Auth handles email and password registration and bcrypt password hashin
 
 ## Support email
 
-The [support email dispatch migration](../supabase/migrations/20261229192224_schedule_support_emails.sql) uses a trigger on the outbox to invoke the [Edge Function](../supabase/functions/send-support-emails/index.ts) through one asynchronous `pg_net` webhook per ticket after commit. It uses a dedicated bearer secret and contains no ticket data. The worker claims a batch with a two-minute lease and sends plain-text emails through Brevo using each delivery ID as its idempotency key. A successful send records acceptance by Brevo.
+The [support email dispatch migration](../supabase/migrations/20261230030000_dispatch_only_new_support_ticket.sql) uses an asynchronous `pg_net` webhook after commit to invoke the [Edge Function](../supabase/functions/send-support-emails/index.ts). The authenticated payload contains the ticket UUID. The worker atomically claims that ticket once and uses the UUID as the Brevo idempotency key.
 
 The [shared support email migration](../supabase/migrations/20261229235500_shared_support_email.sql) queues one receipt addressed to the confirmed requester. SUPPORT_EMAIL_FROM is the sender. SUPPORT_EMAIL_TO is the Reply-To and receives a blind copy unless it matches the requester. The receipt includes the title, original message and short reference in the company language with English fallback. If the requester has no confirmed address, only support receives an internal notice.
 
-The [Cron removal migration](../supabase/migrations/20261229214325_remove_support_email_cron.sql) removes periodic checks. If delivery fails, the ticket and outbox row are preserved. An eligible pending notification can be picked up on a later webhook invocation or an operator-triggered run of the worker.
+Each webhook processes only its own ticket. Failed sends remain visible in the outbox for review. Supabase runs no periodic checks or automatic send retries. Brevo manages delivery after acceptance.
 
 Support delivery is enabled on the configured project. Staff should use Reply All on the blind copy and check that only the requester is addressed. Verify threading with distinct mailboxes when setting up the support domain.
 
@@ -31,7 +31,7 @@ To enable delivery in an environment:
 
 Deploy [brevo-delivery](../supabase/functions/brevo-delivery/index.ts) with a dedicated BREVO_DELIVERY_SECRET. Configure a transactional email webhook in Brevo for the function URL with matching bearer authentication, batching disabled and events delivered, deferred, softBounce, hardBounce, invalid and blocked. The webhook is configured on the connected account. It excludes opens and clicks.
 
-The sender includes the delivery UUID in X-Mailin-custom so callbacks can arrive before the send response. The receiver falls back to the provider message ID when this header is missing. Only matching support recipients update delivery status. An event does not trigger a resend.
+The sender includes the request UUID in X-Mailin-custom so callbacks can arrive before the send response. The receiver falls back to the provider message ID when this header is missing. Only callbacks for the requester update the outbox status. An event does not trigger a resend.
 
 ## Shared calendar
 
