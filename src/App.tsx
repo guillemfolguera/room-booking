@@ -2,9 +2,10 @@ import { useTranslation } from 'react-i18next';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Calendar } from './components/Calendar';
 import { useBookings } from './hooks/useBookings';
-import { supabase } from './lib/supabase';
+import { isPasswordRecoveryPage, supabase } from './lib/supabase';
 
 const Portal = lazy(() => import('./admin/Portal'));
+const PasswordRecovery = lazy(() => import('./admin/PasswordRecovery'));
 
 function bookingToken() {
   return window.location.hash.match(/^#\/book\/([a-f0-9]{64})$/)?.[1] ?? '';
@@ -70,8 +71,9 @@ export default function App() {
     return () => window.removeEventListener('hashchange', navigate);
   }, []);
 
-  if (!route.startsWith('#/book/')) {
+  if (isPasswordRecoveryPage || !route.startsWith('#/book/')) {
     if (!supabase) return <p role="alert">{t('errors.config')}</p>;
+    if (isPasswordRecoveryPage) return <Suspense fallback={null}><PasswordRecovery /></Suspense>;
     return <Suspense fallback={null}><Portal route={route} /></Suspense>;
   }
 

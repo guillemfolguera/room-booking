@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
-import { CalendarDays, LogOut } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { useTranslation } from 'react-i18next';
 import { AdminLayout } from './AdminLayout';
+import { AccessHeader } from './AccessHeader';
 import { Auth } from './Auth';
-import { Company, db, loadCompany } from './model';
+import { EmailSent } from './EmailSent';
+import { Company, db, loadCompany, passwordChangedToastKey } from './model';
+import { Toast } from '../components/Toast';
 import { AccountSettings } from './AccountSettings';
 import { Support } from './Support';
 import { Office } from './Office';
@@ -16,13 +18,16 @@ export default function Portal({ route }: { route: string }) {
   const [company, setCompany] = useState<Company | null>();
   const [failed, setFailed] = useState(false);
   const [attempt, retry] = useState(0);
-  const [reset, setReset] = useState(() => new URLSearchParams(location.search).has('recovery') ||
-    new URLSearchParams(location.hash.slice(1)).get('type') === 'recovery');
+  const [confirmationEmail, setConfirmationEmail] = useState('');
+  const [passwordChanged, setPasswordChanged] = useState(() => sessionStorage.getItem(passwordChangedToastKey) === 'true');
+  const dismissPasswordChanged = useCallback(() => setPasswordChanged(false), []);
+  useEffect(() => {
+    sessionStorage.removeItem(passwordChangedToastKey);
+  }, []);
   const section = route === '#/contact' ? 'contact' : route === '#/account' ? 'account' : 'office';
   const [share, setShare] = useState(false);
   useEffect(() => {
-    const { data } = db.auth.onAuthStateChange((event, session) => {
-      if (event === 'PASSWORD_RECOVERY') setReset(true);
+    const { data } = db.auth.onAuthStateChange((_event, session) => {
       setUser(prev => prev?.id === session?.user.id && prev?.email === session?.user.email && prev ? prev : session?.user ?? null);
     });
     return () => data.subscription.unsubscribe();
@@ -31,13 +36,13 @@ export default function Portal({ route }: { route: string }) {
     setShare(false);
     setFailed(false);
     setCompany(undefined);
-    if (!user || reset) return;
+    if (!user) return;
     const controller = new AbortController();
     void loadCompany(user, controller.signal).then(result => {
       if (!controller.signal.aborted) setCompany(result);
     }).catch(() => { if (!controller.signal.aborted) setFailed(true); });
     return () => controller.abort();
-  }, [user, attempt, reset]);
+  }, [user, attempt]);
 
   const language = company?.language_code ?? navigator.language.split('-')[0];
   const [ready, setReady] = useState(false);
@@ -48,16 +53,21 @@ export default function Portal({ route }: { route: string }) {
   }, [i18n, language]);
 
   useEffect(() => {
-    if (user && !reset && section === 'office' && route !== '#/admin') location.replace('#/admin');
-  }, [user, reset, section, route]);
+    if (user && section === 'office' && route !== '#/admin') location.replace('#/admin');
+  }, [user, section, route]);
 
-  const active = company?.status === 'active' && user && !reset;
+  const active = company?.status === 'active' && user;
 
   if (!ready) return null;
-  const access = route === '#/register' ? 'register' : route === '#/forgot' ? 'forgot' : 'login';
+  const passwordToast = <Toast message={passwordChanged && user && (company !== undefined || failed)
+    ? t('admin.passwordChanged') : null} onDismiss={dismissPasswordChanged} />;
+  const access = route === '#/forgot' ? 'forgot' : 'login';
+  function showConfirmation(email: string) {
+    setConfirmationEmail(email);
+    location.hash = '/register/thanks';
+  }
   function done() {
     history.replaceState(null, '', location.pathname);
-    setReset(false);
     retry(n => n + 1);
     location.hash = '/admin';
   }
@@ -65,35 +75,33 @@ export default function Portal({ route }: { route: string }) {
     const result = await db.auth.signOut({ scope: 'local' });
     if (result.error) { setFailed(true); return; }
     history.replaceState(null, '', location.pathname);
-    setReset(false);
     location.hash = '/login';
   }
   if (active && !failed) return (
-    <AdminLayout key={company.id} section={section} onShareCalendar={() => setShare(true)} onLogout={logout}>
-      <Office company={company} saved={setCompany} hidden={section !== 'office'}
-        share={share} closeShare={() => setShare(false)} onOfficeSaved={() => setShare(true)} />
-      <AccountSettings company={company} saved={setCompany} email={user.email ?? ''} hidden={section !== 'account'} />
-      <Support clientId={company.id} email={user.email ?? ''} hidden={section !== 'contact'} />
-    </AdminLayout>
+    <>
+      <AdminLayout key={company.id} section={section} onShareCalendar={() => setShare(true)} onLogout={logout}>
+        <Office company={company} saved={setCompany} hidden={section !== 'office'}
+          share={share} closeShare={() => setShare(false)} onOfficeSaved={() => setShare(true)} />
+        <AccountSettings company={company} saved={setCompany} email={user.email ?? ''} hidden={section !== 'account'} />
+        <Support clientId={company.id} email={user.email ?? ''} hidden={section !== 'contact'} />
+      </AdminLayout>
+      {passwordToast}
+    </>
   );
   return <div className="portal">
-    <header className="bg-white border-b border-gray-200">
-      <div className="mx-auto max-w-5xl px-4 sm:px-7 flex flex-wrap items-center gap-x-6">
-        <a href={user ? '#/admin' : '#/login'} className="brand">
-          <span><CalendarDays size={21}/></span>
-          <strong className="truncate">{t('meta.title')}</strong>
-        </a>
-        {user && <button className="icon ml-auto" onClick={logout} title={t('admin.logout')} aria-label={t('admin.logout')}><LogOut /></button>}
-      </div>
-    </header>
-    <main className={user && !reset ? 'dashboard' : 'access'}>
+    <AccessHeader href={user ? '#/admin' : '#/login'} onLogout={user ? logout : undefined} />
+    <main className={user ? 'dashboard' : 'access'}>
       {failed ? <p role="alert">{t('admin.failed')} <button className="link" onClick={() => retry(attempt+1)}>{t('common.retry')}</button></p>
         : user === undefined ? null
+        : !user && route === '#/register/thanks' ? <EmailSent message={confirmationEmail
+          ? t('admin.confirm', { email: confirmationEmail }) : t('admin.confirmInbox')} />
+        : !user && route === '#/register' ? <Auth key="register" mode="register" done={done}
+          onConfirmationRequired={showConfirmation} />
         : !user ? <Auth key={access} mode={access} done={done} />
-        : reset ? <Auth key="reset" mode="reset" done={done} />
         : company === undefined ? <p role="status">{t('admin.loading')}</p>
         : !company ? <Auth key="finish" mode="finish" done={done} />
         : <p role="alert">{t('admin.inactive')}</p>}
     </main>
+    {passwordToast}
   </div>;
 }

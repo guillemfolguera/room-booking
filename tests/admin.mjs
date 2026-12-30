@@ -123,9 +123,13 @@ try {
   await page.getByRole('option', { name: /^Catal/ }).click();
   await button(en.admin.register).click();
   await heading(en.admin.inbox);
+  assert.equal(new URL(page.url()).hash, '#/register/thanks');
+  await page.getByText(en.admin.confirm.replace('{{email}}', email), { exact: true }).waitFor();
   assert.equal(user.user_metadata.office.company_name, 'Studio');
   assert.equal(user.user_metadata.office.language_code, 'ca');
   assert.deepEqual(user.user_metadata.office, { company_name: 'Studio', language_code: 'ca' });
+  await page.reload();
+  await page.getByText(en.admin.confirmInbox, { exact: true }).waitFor();
   await page.getByRole('link', { name:en.admin.login }).click();
   await page.locator('input[type=email]').fill(email);
   await page.locator('input[type=password]').fill(password);

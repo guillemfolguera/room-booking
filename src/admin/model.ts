@@ -5,6 +5,7 @@ import type { Office } from '../types/booking';
 export const db = supabase!;
 export const MAX_ACTIVE_ROOMS = 10;
 export const baseUrl = location.origin + location.pathname;
+export const passwordChangedToastKey = 'room-booking:password-changed';
 export type Settings = Omit<Office, 'logo_path'>;
 type Schedule = Pick<Office, 'timezone' | 'opening_time' | 'closing_time' | 'working_days'>;
 export type Company = Omit<Office, keyof Schedule> & { [K in keyof Schedule]: Schedule[K] | null } & { id: string; booking_token: string; updated_at: string; status: string };

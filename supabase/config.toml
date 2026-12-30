@@ -5,3 +5,9 @@ verify_jwt = false
 
 [functions.brevo-delivery]
 verify_jwt = false
+
+[functions.send-auth-emails]
+verify_jwt = false
+
+[functions.send-password-recovery]
+verify_jwt = false

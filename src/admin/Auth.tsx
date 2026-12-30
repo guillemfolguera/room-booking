@@ -1,17 +1,25 @@
 import { FormEvent, useState } from 'react';
-import { ArrowRight, Eye, EyeOff, MailCheck } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { recoveryUser, resetPasswordPath } from '../lib/supabase';
 import { baseUrl, db, fields, profile } from './model';
 import { CompanyProfileFields } from './CompanyProfileFields';
+import { EmailSent } from './EmailSent';
 
 type Mode = 'login' | 'register' | 'forgot' | 'reset' | 'finish';
 
-export function Auth({ mode, done }: { mode: Mode; done: () => void }) {
+type AuthProps = { done: () => void } & (
+  { mode: 'register'; onConfirmationRequired: (email: string) => void } |
+  { mode: Exclude<Mode, 'register'>; onConfirmationRequired?: never }
+);
+
+export function Auth({ mode, done, onConfirmationRequired }: AuthProps) {
   const { t, i18n } = useTranslation();
   const [office, setOffice] = useState(() => ({ ...fields(), language_code: i18n.resolvedLanguage ?? 'en' }));
   const [languageValid, setLanguageValid] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
@@ -21,6 +29,7 @@ export function Auth({ mode, done }: { mode: Mode; done: () => void }) {
     event.preventDefault();
     if (busy || (creating && !languageValid)) return;
     if (creating && !office.company_name.trim()) return setError(t('admin.companyRequired'));
+    if (mode === 'reset' && password !== confirmation) return setError(t('admin.passwordMismatch'));
     setBusy(true);
     setError('');
     try {
@@ -34,15 +43,20 @@ export function Auth({ mode, done }: { mode: Mode; done: () => void }) {
           data: { office: profile(office) }, emailRedirectTo: baseUrl,
         } });
         if (error) throw error;
-        if (!data.session) setSent(true);
+        if (!data.session) onConfirmationRequired(credentials.email);
       } else if (mode === 'login') {
         const { error } = await db.auth.signInWithPassword(credentials);
         if (error) throw error;
       } else if (mode === 'forgot') {
-        const { error } = await db.auth.resetPasswordForEmail(credentials.email, { redirectTo: baseUrl + '?recovery=1' });
+        const { error } = await db.auth.resetPasswordForEmail(credentials.email, {
+          redirectTo: new URL(resetPasswordPath, location.origin).href,
+        });
         if (error) throw error;
         setSent(true);
       } else {
+        const user = await recoveryUser;
+        const { data } = await db.auth.getSession();
+        if (!user || data.session?.user.id !== user.id) return setError(t('admin.recoveryLinkInvalid'));
         const { error } = await db.auth.updateUser({ password });
         if (error) throw error;
         done();
@@ -54,11 +68,7 @@ export function Auth({ mode, done }: { mode: Mode; done: () => void }) {
         : code === 'over_email_send_rate_limit' ? 'admin.rate' : 'admin.failed'));
     } finally { setBusy(false); }
   }
-  if (sent) return <div className="panel mx-auto max-w-md text-center space-y-4">
-    <MailCheck size={42} className="mx-auto text-[var(--primary)]" /><h1>{t('admin.inbox')}</h1>
-    <p>{t(mode === 'forgot' ? 'admin.resetSent' : 'admin.confirm', { email })}</p>
-    <a className="link" href="#/login">{t('admin.login')}</a>
-  </div>;
+  if (sent) return <EmailSent message={t('admin.resetSent', { email })} />;
   return <section className={creating ? 'panel max-w-xl mx-auto' : 'panel auth-card'}>
     {!creating && <div className="office-art" aria-hidden="true" />}
     <form className="space-y-5" onSubmit={submit}>
@@ -69,7 +79,7 @@ export function Auth({ mode, done }: { mode: Mode; done: () => void }) {
         <input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} />
       </label>}
       {mode !== 'forgot' && mode !== 'finish' && <div>
-        <label htmlFor="password">{t('admin.password')}</label>
+        <label htmlFor="password">{t(mode === 'reset' ? 'admin.reset' : 'admin.password')}</label>
         <div className="relative">
           <input id="password" className="!pr-12" required minLength={mode === 'login' ? 1 : 8}
             placeholder={mode === 'login' ? '' : t('admin.weak')} type={show ? 'text' : 'password'}
@@ -79,6 +89,10 @@ export function Auth({ mode, done }: { mode: Mode; done: () => void }) {
           </button>
         </div>
       </div>}
+      {mode === 'reset' && <label>{t('admin.confirmPassword')}
+        <input type="password" autoComplete="new-password" required value={confirmation}
+          onChange={event => setConfirmation(event.target.value)} />
+      </label>}
       {mode === 'login' && <a className="link block text-right" href="#/forgot">{t('admin.forgot')}</a>}
       {creating && <CompanyProfileFields value={office} change={setOffice} onLanguageValidity={setLanguageValid} />}
       {error && <p role="alert">{error}</p>}
