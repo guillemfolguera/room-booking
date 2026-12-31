@@ -1,10 +1,17 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { recoveryUser, resetPasswordPath } from '../lib/supabase';
+import { enabledSocialProviders, recoveryUser, resetPasswordPath } from '../lib/supabase';
 import { baseUrl, db, fields, profile } from './model';
 import { CompanyProfileFields } from './CompanyProfileFields';
 import { EmailSent } from './EmailSent';
+import googleIcon from './assets/google.png';
+import microsoftIcon from './assets/microsoft.png';
+
+const socialProviders = [
+  { id: 'google', label: 'admin.continueGoogle', icon: googleIcon },
+  { id: 'azure', label: 'admin.continueMicrosoft', icon: microsoftIcon },
+] as const;
 
 type Mode = 'login' | 'register' | 'forgot' | 'reset' | 'finish';
 
@@ -23,7 +30,36 @@ export function Auth({ mode, done, onConfirmationRequired }: AuthProps) {
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(() => {
+    const params = new URLSearchParams(location.hash.slice(1));
+    return params.has('error') && !params.has('type') ? t('admin.socialError') : '';
+  });
+  const [providers, setProviders] = useState<('google' | 'azure')[]>();
+  const showSocial = mode === 'login' || mode === 'register';
+  useEffect(() => {
+    if (!showSocial) return;
+    const controller = new AbortController();
+    void enabledSocialProviders(controller.signal).then(setProviders).catch(() => {
+      if (!controller.signal.aborted) setProviders([]);
+    });
+    return () => controller.abort();
+  }, [showSocial]);
+
+  async function socialLogin(provider: 'google' | 'azure') {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const { error } = await db.auth.signInWithOAuth({
+        provider,
+        options: { redirectTo: baseUrl, scopes: 'email' },
+      });
+      if (error) throw error;
+    } catch {
+      setError(t('admin.socialError'));
+      setBusy(false);
+    }
+  }
   const creating = mode === 'register' || mode === 'finish';
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -75,6 +111,24 @@ export function Auth({ mode, done, onConfirmationRequired }: AuthProps) {
       <div><h1>{t(`admin.${mode}`)}</h1>
         <p className="hint mt-1">{t(creating ? 'admin.setup' : mode === 'forgot' ? 'admin.recover' : mode === 'reset' ? 'admin.weak' : 'admin.welcome')}</p>
       </div>
+      {showSocial && <div className="space-y-3">
+        <div className="grid gap-2">
+          {socialProviders.map(({ id, label, icon }) => {
+            const available = providers?.includes(id);
+            return <button key={id} type="button" disabled={busy || !available}
+              aria-describedby={providers && !available ? 'social-unavailable' : undefined}
+              className="btn social-login w-full" onClick={() => socialLogin(id)}>
+              <img src={icon} width={20} height={20} alt="" />
+              {t(label)}
+            </button>;
+          })}
+        </div>
+        {providers && providers.length < socialProviders.length &&
+          <p id="social-unavailable" className="hint text-center">{t('admin.socialUnavailable')}</p>}
+        <div className="flex items-center gap-3 hint" aria-hidden="true">
+          <span className="flex-1 border-t" />{t('admin.or')}<span className="flex-1 border-t" />
+        </div>
+      </div>}
       {mode !== 'reset' && mode !== 'finish' && <label>{t('admin.email')}
         <input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} />
       </label>}

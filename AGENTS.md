@@ -9,6 +9,7 @@
 - [README.md](README.md) for the project overview and local setup.
 - [Product](docs/PRODUCT.md) for the app's purpose and existing booking workflow.
 - [Architecture](docs/ARCHITECTURE.md) for the current stack, integration and deployment configuration.
+- Review the [production deployment checklist](docs/ARCHITECTURE.md#production-deployment-checklist) before launch and when changing the public domain.
 - [Data](docs/DATA.md) for the database model, migrations and access policies.
 
 Read the documents relevant to the task. Record confirmed decisions and observed behavior. When changing a documented behavior, update the relevant document.

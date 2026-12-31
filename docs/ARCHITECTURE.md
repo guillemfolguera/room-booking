@@ -2,6 +2,33 @@
 
 The frontend uses React, TypeScript, Vite and Tailwind CSS. Supabase project `dvyjfifecrxexdqleudj` provides PostgreSQL, Auth and Storage. Codex uses a separate project-scoped MCP credential.
 
+## Production deployment checklist
+
+Use the final HTTPS origin in place of `https://app.example.com`. If the first release uses a Netlify subdomain, repeat the domain and redirect checks when switching to the product domain.
+
+### Netlify and Supabase
+
+- [ ] Choose the product name and domain. Update the app title and description in all locales. Connect the GitHub repository to Netlify, deploy the intended `main` commit and verify DNS, HTTPS and the primary domain.
+- [ ] Use Node.js 24 and the [Netlify build settings](../netlify.toml). Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (publishable key) for both builds and Functions. Keep private credentials out of the frontend. Verify the scheduled [database health check](../netlify/functions/keep-supabase-awake.mts).
+- [ ] Compare the release with the target Supabase project. Apply pending migrations and deploy changed Edge Functions separately. Verify `send-auth-emails`, `send-password-recovery`, `send-support-emails` and `brevo-delivery`, their secrets and the support webhook Vault entries.
+- [ ] In Supabase Auth → URL Configuration, set Site URL to `https://app.example.com`. Allow the exact redirects `https://app.example.com/` and `https://app.example.com/reset-password`. Verify a direct visit to the reset route loads the app. Review local and preview origins separately from production.
+
+### Google and Microsoft
+
+- [ ] In Google Auth Platform → Branding, replace the provisional personal Gmail address in User support email with the product support mailbox once it is active. If the mailbox is hosted outside Google Workspace, use a Google Account registered with that address and add it as a project editor or owner, or select an eligible Google Group. Check Developer contact information separately and keep the address monitored for Google project notices. See [Google Auth Platform settings](https://support.google.com/cloud/answer/15544987).
+
+- [ ] Google Auth Platform → Clients → Web application → Authorized JavaScript origins. Add `https://app.example.com`. Remove `http://localhost:5173` and `http://127.0.0.1:5173` from the production client. Check the final app name, authorized domains, audience and publishing status before opening access beyond test users.
+- [ ] For both Google Authorized redirect URIs and Microsoft Entra Web redirect URIs, use `https://dvyjfifecrxexdqleudj.supabase.co/auth/v1/callback` for the current Supabase project. This callback stays the same when only the frontend domain changes.
+- [ ] Complete [provider setup](#social-sign-in) in Microsoft Entra and Supabase. Check that Google and Azure are enabled with valid credentials and both buttons can be used on login and registration.
+
+### Email and launch tests
+
+- [ ] Set up a working support mailbox and authenticate the sending domain in Brevo using its DNS records. Verify the production senders. Replace the provisional Gmail address in Supabase Edge Function secrets. Set `AUTH_EMAIL_FROM` and `RECOVERY_EMAIL_FROM` to the product's noreply sender and `SUPPORT_EMAIL_FROM` and `SUPPORT_EMAIL_TO` to the support mailbox.
+- [ ] Verify Confirm Email, the signed [Auth email hook](#auth-email) and the [Brevo delivery webhook](#brevo-delivery-webhook). With test mailboxes, check signup → confirmation → admin, password recovery → new password → admin, and that links return to the production domain. Check sender addresses and localized copy.
+- [ ] Test Google and Microsoft with real accounts. Check first-time company setup, returning login, linking an existing verified email account to the same company, and password restrictions for social-only accounts.
+- [ ] Submit a support ticket from a separate mailbox. Check customer delivery, the support blind copy, the customer status in the private outbox and Reply All threading from the support mailbox.
+- [ ] Run the [admin and Realtime checks](../README.md#realtime-regression-test) with disposable test data. Generate booking links and QR codes on the final host, open them signed out and verify live updates across two sessions and isolation between companies.
+
 ## Administrator access
 
 Office and Account share SettingsSection for draft visibility, the fixed save bar, save errors and the warning before leaving with pending edits. A successful save dismisses the bar. Both sections use FieldError for inline validation and focus the first invalid field after submission.
@@ -9,6 +36,12 @@ Office and Account share SettingsSection for draft visibility, the fixed save ba
 The authenticated Office, Account and Support sections render in [AdminLayout](../src/admin/AdminLayout.tsx). It provides the responsive sidebar, sticky header, shared gradient and a single column for page content at every viewport width. The gradient stays fixed to the viewport while the page scrolls. The layout measures the header so the room table can position its sticky headings. Portal handles authentication and passes the active section, actions and page content to the layout.
 
 Supabase Auth handles email and password registration and bcrypt password hashing. Registration passes the initial office settings in user metadata so confirmation can finish on a different device. Once authenticated, the app reads the company and creates it only when missing. Database policies use the authenticated user ID for ownership. Subsequent changes use the company record. Supabase persists the admin session. The shared calendar accepts the same token-based links without a login. The database assigns the signed-in user as owner. Each owner can manage one company. Logos are publicly readable PNG, JPEG or WebP objects in the `company-logos` bucket. The crop editor accepts files up to 5 MB and exports a transparent 512 by 512 PNG. A new upload gets a unique path under the client UUID. The previous image is removed after a successful settings update. QR codes are generated locally with `qrcode.react`.
+
+## Social sign-in
+
+The login and registration forms show Google and Microsoft buttons above the email form. Each button becomes available when its provider is enabled in Supabase Auth. Google and Microsoft (Azure) use the app root as the return destination and request the email scope. A new administrator completes company name and language after OAuth. A returning administrator opens the existing company. Accounts with an email identity retain password access when another identity is linked.
+
+Configure each OAuth client in its provider console with the Web redirect URI `https://dvyjfifecrxexdqleudj.supabase.co/auth/v1/callback`. In Microsoft Entra, select organizational and personal accounts and enable the optional `xms_edov` ID token claim. In Supabase Auth Providers, enter the respective client IDs and secrets and enable each provider. Keep email verification checks enabled. Register each application origin in Supabase's redirect allowlist.
 
 ## Auth email
 

@@ -10,6 +10,8 @@ The [initial migration](../supabase/migrations/20261226191715_room_booking.sql) 
 
 ## Access and archiving
 
+The [social login password policy](../supabase/migrations/20261230050000_social_login_password_policy.sql) prevents adding an initial password to Google and Microsoft accounts. The recovery hook checks signed Auth provider metadata before sending email. Social-only requests receive a generic success response. Existing password accounts with linked OAuth identities retain password access.
+
 The [support migration](../supabase/migrations/20261229121511_support_requests.sql) stores a UUID, client ID, subject, message and creation timestamp. Administrators can only insert requests for their own active company. The current administrator email can be resolved through clients.auth_user_id and auth.users. Follow-up happens outside the app.
 
 The [support outbox](../supabase/migrations/20261230020000_consolidate_support_outbox.sql) queues one row per new request in the same transaction. The row captures the confirmed requester address and company language. Confirmed addresses receive a receipt with support in BCC. A null address routes the notice to support only. Only the service role can claim or finish jobs through the worker RPCs.

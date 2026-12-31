@@ -19,7 +19,11 @@ const translations = {
 };
 
 type RecoveryEvent = {
-  user?: { email?: string; user_metadata?: { office?: { language_code?: string } } };
+  user?: {
+    email?: string;
+    app_metadata?: { provider?: string; providers?: string[] };
+    user_metadata?: { office?: { language_code?: string } };
+  };
   email_data?: { email_action_type?: string; token_hash?: string; redirect_to?: string; site_url?: string };
 };
 
@@ -46,6 +50,11 @@ Deno.serve(async (request) => {
     return new Response(null, { status: 400 });
   }
 
+  // Return the same success response for social accounts to keep recovery requests private.
+  const metadata = event.user?.app_metadata;
+  if (metadata?.provider !== 'email' && !metadata?.providers?.includes('email')) {
+    return Response.json({});
+  }
   const language = event.user?.user_metadata?.office?.language_code;
   const copy = language === 'ca' || language === 'es' ? translations[language] : translations.en;
   const link = new URL('/auth/v1/verify', projectUrl);

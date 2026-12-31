@@ -6,10 +6,11 @@ import { AccountAccess } from './AccountAccess';
 import { Logo } from './Logo';
 import { SettingsSection } from './SettingsSection';
 
-export function AccountSettings({ company, saved, email, hidden }: {
+export function AccountSettings({ company, saved, email, canChangePassword, hidden }: {
   company: Company;
   saved: (company: Company) => void;
   email: string;
+  canChangePassword: boolean;
   hidden: boolean;
 }) {
   const { t } = useTranslation();
@@ -94,7 +95,7 @@ export function AccountSettings({ company, saved, email, hidden }: {
           </div>
         </fieldset>
       </form>
-      <AccountAccess key={email} />
+      <AccountAccess key={email} canChangePassword={canChangePassword} />
     </div>
   </SettingsSection>;
 }

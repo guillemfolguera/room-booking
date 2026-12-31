@@ -32,6 +32,9 @@
 .portal .icon { width:34px; height:34px; flex:none; border:none; padding:0; background:transparent; }
 .portal .btn svg,.portal .icon svg,.portal nav svg { height:17px; width:17px; }
 .portal .btn:hover,.portal .icon:hover { background:#f1f5f9; }
+.portal .social-login { min-height:44px; gap:10px; padding:10px 12px; }
+.portal .social-login img { flex:none; }
+.portal .social-login:disabled { background:#fff; }
 .portal .primary { color:white; background:var(--primary); border-color:var(--primary); }
 .portal .primary:hover { background:var(--primary-hover); }
 .portal .danger,.portal .danger:hover { color:white; background:#b91c1c; }

@@ -60,6 +60,11 @@
     "time": "Aquesta hora no existeix al fus horari de l’oficina."
   },
   "admin": {
+    "continueGoogle": "Continua amb Google",
+    "continueMicrosoft": "Continua amb Microsoft",
+    "or": "o",
+    "socialUnavailable": "Algunes opcions d’accés encara no estan disponibles.",
+    "socialError": "No s’ha pogut completar l’inici de sessió. Torna-ho a provar.",
     "login": "Inicia la sessió",
     "register": "Crea el compte",
     "forgot": "Has oblidat la contrasenya?",

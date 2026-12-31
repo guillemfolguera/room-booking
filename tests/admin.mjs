@@ -49,7 +49,7 @@ try {
   const email = randomUUID() + '@example.com';
   const password = randomBytes(16).toString('hex');
   const id = randomUUID();
-  const user = { id, email, user_metadata: {}, aud: 'authenticated' };
+  const user = { id, email, user_metadata: {}, app_metadata: { provider: 'email', providers: ['email'] }, aud: 'authenticated' };
   const token = randomBytes(32).toString('hex');
   let company;
   const rooms = [];

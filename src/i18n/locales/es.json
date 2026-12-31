@@ -60,6 +60,11 @@
     "time": "Esta hora no existe en la zona horaria de la oficina."
   },
   "admin": {
+    "continueGoogle": "Continuar con Google",
+    "continueMicrosoft": "Continuar con Microsoft",
+    "or": "o",
+    "socialUnavailable": "Algunas opciones de acceso aún no están disponibles.",
+    "socialError": "No se ha podido iniciar sesión. Inténtalo de nuevo.",
     "login": "Iniciar sesión",
     "register": "Crear cuenta",
     "forgot": "¿Has olvidado tu contraseña?",

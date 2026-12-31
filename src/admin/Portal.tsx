@@ -7,6 +7,7 @@ import { Auth } from './Auth';
 import { EmailSent } from './EmailSent';
 import { Company, db, loadCompany, passwordChangedToastKey } from './model';
 import { Toast } from '../components/Toast';
+import { hasPasswordLogin } from '../lib/supabase';
 import { AccountSettings } from './AccountSettings';
 import { Support } from './Support';
 import { Office } from './Office';
@@ -28,7 +29,13 @@ export default function Portal({ route }: { route: string }) {
   const [share, setShare] = useState(false);
   useEffect(() => {
     const { data } = db.auth.onAuthStateChange((_event, session) => {
-      setUser(prev => prev?.id === session?.user.id && prev?.email === session?.user.email && prev ? prev : session?.user ?? null);
+      setUser(previous => {
+        const current = session?.user;
+        if (!current) return null;
+        if (previous?.id === current.id && previous.email === current.email &&
+          hasPasswordLogin(previous) === hasPasswordLogin(current)) return previous;
+        return current;
+      });
     });
     return () => data.subscription.unsubscribe();
   }, []);
@@ -82,7 +89,8 @@ export default function Portal({ route }: { route: string }) {
       <AdminLayout key={company.id} section={section} onShareCalendar={() => setShare(true)} onLogout={logout}>
         <Office company={company} saved={setCompany} hidden={section !== 'office'}
           share={share} closeShare={() => setShare(false)} onOfficeSaved={() => setShare(true)} />
-        <AccountSettings company={company} saved={setCompany} email={user.email ?? ''} hidden={section !== 'account'} />
+        <AccountSettings company={company} saved={setCompany} email={user.email ?? ''}
+          canChangePassword={hasPasswordLogin(user)} hidden={section !== 'account'} />
         <Support clientId={company.id} email={user.email ?? ''} hidden={section !== 'contact'} />
       </AdminLayout>
       {passwordToast}

@@ -4,18 +4,18 @@ import { Modal } from '../components/Modal';
 import { FieldError } from '../components/FieldError';
 import { db, focusInvalidField } from './model';
 
-export function AccountAccess() {
+export function AccountAccess({ canChangePassword }: { canChangePassword: boolean }) {
   const { t } = useTranslation();
   const [dialog, setDialog] = useState<'password' | 'delete'>();
 
   return <>
     <div className="flex flex-wrap items-center gap-4">
-      <button type="button" className="btn" aria-haspopup="dialog"
-        onClick={() => setDialog('password')}>{t('admin.changePassword')}</button>
+      {canChangePassword && <button type="button" className="btn" aria-haspopup="dialog"
+        onClick={() => setDialog('password')}>{t('admin.changePassword')}</button>}
       <button type="button" className="btn account-delete" aria-haspopup="dialog"
         onClick={() => setDialog('delete')}>{t('admin.deleteAccount')}</button>
     </div>
-    {dialog === 'password' && <PasswordDialog close={() => setDialog(undefined)} />}
+    {canChangePassword && dialog === 'password' && <PasswordDialog close={() => setDialog(undefined)} />}
     {dialog === 'delete' && <Modal title={t('admin.deleteAccount')} onClose={() => setDialog(undefined)}
       className="panel space-y-4 w-[min(94vw,480px)]">
       <p className="hint">{t('admin.deleteAccountImpact')}</p>

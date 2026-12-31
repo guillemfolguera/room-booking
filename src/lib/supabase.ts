@@ -10,6 +10,19 @@ export const isPasswordRecoveryPage = window.location.pathname === resetPassword
 
 export const supabase = url && key ? createClient(url, key) : null;
 
+export async function enabledSocialProviders(signal: AbortSignal) {
+  const response = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: key }, signal });
+  if (!response.ok) throw new Error('Could not load authentication providers');
+  const { external } = await response.json();
+  return (['google', 'azure'] as const).filter(provider => external?.[provider] === true);
+}
+
+export function hasPasswordLogin(user: User) {
+  const metadata = user.app_metadata;
+  const providers: string[] = metadata?.providers ?? user.identities?.map(identity => identity.provider) ?? [];
+  return providers.includes('email') || metadata?.provider === 'email';
+}
+
 let recoverySubscription: Subscription | undefined;
 export const recoveryUser = new Promise<User | null>(resolve => {
   if (!supabase || !isPasswordRecoveryPage) {
@@ -18,7 +31,7 @@ export const recoveryUser = new Promise<User | null>(resolve => {
   }
   // Subscribe before the recovery page loads so it cannot miss the SDK event.
   const { data } = supabase.auth.onAuthStateChange((event, session) => {
-    if (event === 'PASSWORD_RECOVERY') resolve(session?.user ?? null);
+    if (event === 'PASSWORD_RECOVERY') resolve(session && hasPasswordLogin(session.user) ? session.user : null);
     if (event === 'INITIAL_SESSION') setTimeout(() => resolve(null), 0);
   });
   recoverySubscription = data.subscription;
