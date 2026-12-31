@@ -11,7 +11,7 @@ Use Node.js 24 and run `npm ci` to install the versions in `package-lock.json`. 
 - `npm run lint` runs ESLint.
 - `npm run build` checks types and writes the production build to `dist/`.
 
-Open the calendar at `/#/book/<token>` with a company booking token. The calendar reads the office schedule and reservations through Supabase RPCs. Administrators use `/#/login`, `/#/register`, `/#/admin` (office and room settings) and `/#/account` (company and account details). Registration leads to `/#/register/thanks` while the email address awaits confirmation. A successful confirmation opens the admin panel and starts setup for a new company.
+Open the calendar at `/calendar/<token>` with a company booking token. The calendar reads the office schedule and reservations through Supabase RPCs. Administrators use `/#/login`, `/#/register`, `/#/admin` (office and room settings) and `/#/account` (company and account details). Registration leads to `/#/register/thanks` while the email address awaits confirmation. A successful confirmation opens the admin panel and starts setup for a new company.
 
 ## Administrator authentication
 

@@ -102,7 +102,7 @@ async function openCalendar(token, locale = 'en-US') {
       }
     };
   });
-  const url = server.resolvedUrls.local[0] + '#/book/' + token;
+  const url = server.resolvedUrls.local[0] + 'calendar/' + token;
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   await page.locator('table').waitFor();
   // Wait for the second snapshot taken after the private channel joins.

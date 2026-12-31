@@ -4,7 +4,11 @@ import { Modal } from '../components/Modal';
 import { FieldError } from '../components/FieldError';
 import { db, focusInvalidField } from './model';
 
-export function AccountAccess({ canChangePassword }: { canChangePassword: boolean }) {
+export function AccountAccess({ canChangePassword, clientId, email }: {
+  canChangePassword: boolean;
+  clientId: string;
+  email: string;
+}) {
   const { t } = useTranslation();
   const [dialog, setDialog] = useState<'password' | 'delete'>();
 
@@ -16,16 +20,50 @@ export function AccountAccess({ canChangePassword }: { canChangePassword: boolea
         onClick={() => setDialog('delete')}>{t('admin.deleteAccount')}</button>
     </div>
     {canChangePassword && dialog === 'password' && <PasswordDialog close={() => setDialog(undefined)} />}
-    {dialog === 'delete' && <Modal title={t('admin.deleteAccount')} onClose={() => setDialog(undefined)}
-      className="panel space-y-4 w-[min(94vw,480px)]">
-      <p className="hint">{t('admin.deleteAccountImpact')}</p>
-      <p className="hint">{t('admin.deleteAccountUnavailable')}</p>
-      <div className="flex flex-wrap justify-end gap-3">
-        <button type="button" className="btn" onClick={() => setDialog(undefined)}>{t('common.cancel')}</button>
-        <button type="button" className="btn danger" disabled>{t('admin.deleteAccount')}</button>
-      </div>
-    </Modal>}
+    {dialog === 'delete' && <DeleteAccountDialog clientId={clientId} email={email} close={() => setDialog(undefined)} />}
   </>;
+}
+
+function DeleteAccountDialog({ clientId, email, close }: { clientId: string; email: string; close: () => void }) {
+  const { t } = useTranslation();
+  const [confirmation, setConfirmation] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const confirmed = Boolean(email) && confirmation.trim().toLowerCase() === email.toLowerCase();
+
+  async function remove(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!confirmed || busy) return;
+    setBusy(true);
+    setFailed(false);
+    try {
+      const { error } = await db.rpc('delete_my_account', { p_client_id: clientId });
+      if (error) throw error;
+    } catch {
+      setFailed(true);
+      setBusy(false);
+      return;
+    }
+    await db.auth.signOut({ scope: 'local' });
+    location.replace('#/login');
+  }
+
+  return <Modal title={t('admin.deleteAccount')} onClose={close} busy={busy} focusHeading
+    className="panel space-y-4 w-[min(94vw,480px)]">
+    <form className="space-y-4" onSubmit={remove}>
+      <p className="hint">{t('admin.deleteAccountImpact')}</p>
+      <p className="hint">{t('admin.deleteAccountHistory')}</p>
+      <label className="break-words">{t('admin.deleteAccountConfirm', { email })}
+        <input type="text" inputMode="email" autoComplete="off" disabled={busy} value={confirmation}
+          onChange={event => setConfirmation(event.target.value)} />
+      </label>
+      {failed && <p role="alert">{t('admin.failed')}</p>}
+      <div className="flex flex-wrap justify-end gap-3">
+        <button type="button" className="btn" onClick={close} disabled={busy}>{t('common.cancel')}</button>
+        <button type="submit" className="btn danger" disabled={!confirmed || busy}>{t('admin.deleteAccount')}</button>
+      </div>
+    </form>
+  </Modal>;
 }
 
 function PasswordDialog({ close }: { close: () => void }) {

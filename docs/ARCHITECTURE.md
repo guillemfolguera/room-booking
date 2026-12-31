@@ -8,6 +8,8 @@ Use the final HTTPS origin in place of `https://app.example.com`. If the first r
 
 ### Netlify and Supabase
 
+- [ ] Document retention purposes and periods for archived companies, registration addresses, bookings, logos and support data. Review manual erasure and verify account closure and re-registration with disposable accounts.
+
 - [ ] Choose the product name and domain. Update the app title and description in all locales. Connect the GitHub repository to Netlify, deploy the intended `main` commit and verify DNS, HTTPS and the primary domain.
 - [ ] Use Node.js 24 and the [Netlify build settings](../netlify.toml). Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (publishable key) for both builds and Functions. Keep private credentials out of the frontend. Verify the scheduled [database health check](../netlify/functions/keep-supabase-awake.mts).
 - [ ] Compare the release with the target Supabase project. Apply pending migrations and deploy changed Edge Functions separately. Verify `send-auth-emails`, `send-password-recovery`, `send-support-emails` and `brevo-delivery`, their secrets and the support webhook Vault entries.
@@ -80,7 +82,7 @@ The frontend must pass the link token in the body of each Supabase RPC request. 
 - `save_booking` creates a reservation or edits the specified booking ID.
 - `archive_booking` cancels a visible booking by marking it archived.
 
-Guests open `/#/book/<token>`. The fragment stays in the browser until the app sends the token in an RPC body. The calendar uses Luxon for office-local times. The calendar subscribes to a private Supabase Broadcast channel returned by `get_calendar`. Database triggers signal changes to bookings, rooms and office settings. Messages carry no reservation details. Clients reload through the token-checked RPC after an event, on joining or rejoining, on reconnect, on tab visibility and at office midnight.
+Guests open `/calendar/<token>` in every language. Old `/#/book/<token>` links remain supported. Netlify rewrites `/calendar` and `/calendar/*` to the app shell. The host now receives the token in the request path. Exclude calendar paths from analytics and redact tokens in access logs. Netlify sets `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex, nofollow` for calendar links. The calendar uses Luxon for office-local times. The calendar subscribes to a private Supabase Broadcast channel returned by `get_calendar`. Database triggers signal changes to bookings, rooms and office settings. Messages carry no reservation details. Clients reload through the token-checked RPC after an event, on joining or rejoining, on reconnect, on tab visibility and at office midnight.
 
 The [Netlify configuration](../netlify.toml) specifies `npm run build` and `dist/` for a future deployment. It contains no account or site identifier. Its [scheduled function](../netlify/functions/keep-supabase-awake.mts) calls [health_check](../supabase/migrations/20261226193517_health_check.sql) twice a week.
 

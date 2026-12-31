@@ -598,7 +598,7 @@ try {
   await share.click();
   await heading(ca.admin.shareBookingCalendar);
   const shareDialog = page.getByRole('dialog', { name: ca.admin.shareBookingCalendar });
-  const bookingUrl = base + '#/book/' + token;
+  const bookingUrl = base + 'calendar/' + token;
   const calendarLink = shareDialog.getByRole('link', { name: ca.admin.view });
   assert.equal(await shareDialog.getByRole('link').count(), 1);
   assert.equal(await calendarLink.getAttribute('href'), bookingUrl);
@@ -877,6 +877,9 @@ try {
   } }));
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(base + '#/book/' + token);
+  await page.getByTitle('Renamed - 09:00', { exact: true }).waitFor();
+  await page.goto(bookingUrl);
+  await page.reload();
   await page.getByTitle('Renamed - 09:00', { exact: true }).click();
   await heading(en.booking.new);
   const bookingStart = page.getByRole('combobox', { name: en.booking.start, exact: true });
@@ -931,7 +934,41 @@ try {
   await setup.getByText(en.admin.timeZoneRequired, { exact: true }).waitFor();
   await unavailableZone.and(setup.locator(':focus')).waitFor();
   assert.equal(officeSaves, savesBeforeMissingTimezone);
-  console.log('Registration, calendar setup, room management, sharing and shared dropdowns passed.');
+  await setup.getByRole('button', { name: en.common.close, exact: true }).click();
+  await page.goto(base + '#/account');
+  await button(en.admin.deleteAccount).click();
+  const closure = page.getByRole('dialog', { name: en.admin.deleteAccount });
+  const confirm = closure.getByRole('button', { name: en.admin.deleteAccount });
+  await closure.getByRole('textbox').fill('wrong@example.com');
+  assert.ok(await confirm.isDisabled());
+  await closure.getByRole('textbox').fill(email);
+  let attempts = 0;
+  await page.route('**/rest/v1/rpc/delete_my_account', route => {
+    assert.deepEqual(route.request().postDataJSON(), { p_client_id: company.id });
+    return route.fulfill({ status: ++attempts === 1 ? 403 : 204, body: '' });
+  });
+  await confirm.click();
+  await closure.getByRole('alert').waitFor();
+  await confirm.click();
+  await page.waitForURL('**/#/login');
+  await heading(en.admin.login);
+  assert.equal(attempts, 2);
+  for (const suffix of ['', '/', '/invalid', '/' + token + '/extra', '/invalid#/login']) {
+    await page.goto(base + 'calendar' + suffix);
+    await heading(en.calendar.notFoundTitle);
+    await page.getByText(en.calendar.notFoundHelp, { exact: true }).waitFor();
+    assert.equal(await button(en.common.retry).count(), 0);
+  }
+  await page.route('**/rest/v1/rpc/get_calendar', route =>
+    route.fulfill({ status: 403, json: { code: '42501' } }));
+  await page.route('**/rest/v1/rpc/get_calendar', route =>
+    route.fulfill({ status: 503, json: { code: 'unavailable' } }), { times: 1 });
+  await page.goto(bookingUrl);
+  await button(en.common.retry).click();
+  await heading(en.calendar.notFoundTitle);
+  assert.equal(await button(en.common.retry).count(), 0);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  console.log('Registration, calendar setup, room management, sharing, shared dropdowns and account deletion passed.');
 } finally {
   await browser?.close();
   await server.close();

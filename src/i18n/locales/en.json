@@ -12,7 +12,9 @@
     "saving": "Saving…"
   },
   "calendar": {
-    "link": "Open your company booking link to view the calendar.",
+    "notFoundCode": "Error 404",
+    "notFoundTitle": "Calendar unavailable",
+    "notFoundHelp": "Check that you copied the full link or ask the person who shared the calendar for the current link.",
     "loading": "Loading bookings…",
     "reconnecting": "Live updates interrupted. Reconnecting…",
     "empty": "No rooms available.",
@@ -135,8 +137,9 @@
     "account": "Administrator account",
     "changePassword": "Change password",
     "deleteAccount": "Delete account",
-    "deleteAccountImpact": "Deleting your account would remove your administrator access and could affect the company's shared calendar, rooms and bookings.",
-    "deleteAccountUnavailable": "Account deletion is not available yet.",
+    "deleteAccountImpact": "You’ll lose administrator access and the shared calendar link will stop working. If you sign up again, you’ll start from scratch.",
+    "deleteAccountHistory": "We’ll keep your registration email and company history, including rooms, bookings and support tickets.",
+    "deleteAccountConfirm": "Enter {{email}} to permanently delete your account.",
     "verify": "Check both inboxes to confirm the email change.",
     "stale": "These details have changed. Reload the page before trying again.",
     "logo": "Company logo",

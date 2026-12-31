@@ -12,7 +12,9 @@
     "saving": "Desant…"
   },
   "calendar": {
-    "link": "Obre l’enllaç de reserves de la teva empresa per veure el calendari.",
+    "notFoundCode": "Error 404",
+    "notFoundTitle": "Calendari no disponible",
+    "notFoundHelp": "Comprova que hagis copiat l’enllaç sencer o demana l’enllaç actual a qui t’ha compartit el calendari.",
     "loading": "Carregant les reserves…",
     "reconnecting": "S’han interromput les actualitzacions en directe. S’està recuperant la connexió…",
     "empty": "No hi ha sales disponibles.",
@@ -135,8 +137,9 @@
     "account": "Compte d’administrador",
     "changePassword": "Canvia la contrasenya",
     "deleteAccount": "Elimina el compte",
-    "deleteAccountImpact": "Eliminar el compte et faria perdre l’accés d’administrador i podria afectar el calendari compartit, les sales i les reserves de l’empresa.",
-    "deleteAccountUnavailable": "L’eliminació del compte encara no està disponible.",
+    "deleteAccountImpact": "Perdràs l’accés d’administrador i l’enllaç del calendari deixarà de funcionar. Si et tornes a registrar, començaràs de zero.",
+    "deleteAccountHistory": "Conservarem l’email de registre i l’històric de l’empresa, incloses les sales, les reserves i els tiquets de suport.",
+    "deleteAccountConfirm": "Escriu {{email}} per confirmar la baixa definitiva.",
     "verify": "Revisa les dues bústies per confirmar el canvi de correu.",
     "stale": "Les dades han canviat. Torna a carregar la pàgina abans de continuar.",
     "logo": "Logo",

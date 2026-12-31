@@ -3,11 +3,11 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check, Copy, Download, ExternalLink, Link2, QrCode } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
-import { baseUrl, Company } from './model';
+import type { Company } from './model';
 
 export function Share({ company, close }: { company: Company; close: () => void }) {
   const { t } = useTranslation();
-  const url = baseUrl + '#/book/' + company.booking_token;
+  const url = location.origin + '/calendar/' + company.booking_token;
   const input = useRef<HTMLInputElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [notice, setNotice] = useState<'copied' | 'manual'>();

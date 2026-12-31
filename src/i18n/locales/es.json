@@ -12,7 +12,9 @@
     "saving": "Guardando…"
   },
   "calendar": {
-    "link": "Abre el enlace de reservas de tu empresa para ver el calendario.",
+    "notFoundCode": "Error 404",
+    "notFoundTitle": "Calendario no disponible",
+    "notFoundHelp": "Comprueba que hayas copiado el enlace completo o pide el enlace actual a quien compartió el calendario contigo.",
     "loading": "Cargando las reservas…",
     "reconnecting": "Se han interrumpido las actualizaciones en directo. Reconectando…",
     "empty": "No hay salas disponibles.",
@@ -135,8 +137,9 @@
     "account": "Cuenta de administrador",
     "changePassword": "Cambiar contraseña",
     "deleteAccount": "Eliminar cuenta",
-    "deleteAccountImpact": "Eliminar la cuenta te haría perder el acceso de administrador y podría afectar al calendario compartido, las salas y las reservas de la empresa.",
-    "deleteAccountUnavailable": "La eliminación de la cuenta todavía no está disponible.",
+    "deleteAccountImpact": "Perderás el acceso de administrador y el enlace del calendario dejará de funcionar. Si vuelves a registrarte, empezarás de cero.",
+    "deleteAccountHistory": "Conservaremos el email de registro y el historial de la empresa, incluidas las salas, las reservas y los tickets de soporte.",
+    "deleteAccountConfirm": "Escribe {{email}} para confirmar la baja definitiva.",
     "verify": "Revisa ambos buzones para confirmar el cambio de correo.",
     "stale": "Los datos han cambiado. Recarga la página antes de continuar.",
     "logo": "Logo",
