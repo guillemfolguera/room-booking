@@ -200,11 +200,13 @@ function DeleteRoom({ room, busy, close, confirm }: {
   const { t } = useTranslation();
   const [error, setError] = useState<RoomDeletionError>();
 
-  return <Modal title={t('admin.deleteRoom')} onClose={close} busy={busy} className="panel space-y-4 w-[min(94vw,420px)]">
-    <div className="space-y-4">
-      <p>{t('admin.deleteRoomHint', { name: room.name })}</p>
-      {error && <p role="alert">{t(`admin.${error}`)}</p>}
-      <div className="flex flex-wrap justify-end gap-3">
+  return <Modal title={t('admin.deleteRoom')} onClose={close} busy={busy} className="panel confirmation-modal">
+    <div className="confirmation-content">
+      <div className="confirmation-details space-y-4">
+        <p>{t('admin.deleteRoomHint', { name: room.name })}</p>
+        {error && <p role="alert">{t(`admin.${error}`)}</p>}
+      </div>
+      <div className="confirmation-actions">
         <button type="button" className="btn" autoFocus disabled={busy} onClick={close}>{t('common.cancel')}</button>
         <button type="button" className="btn danger" disabled={busy || error === 'stale' || error === 'lastRoom'} onClick={async () => {
           setError(undefined);

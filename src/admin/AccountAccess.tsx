@@ -1,13 +1,12 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Modal } from '../components/Modal';
 import { FieldError } from '../components/FieldError';
 import { db, focusInvalidField } from './model';
 
-export function AccountAccess({ canChangePassword, clientId, email }: {
+export function AccountAccess({ canChangePassword, clientId }: {
   canChangePassword: boolean;
   clientId: string;
-  email: string;
 }) {
   const { t } = useTranslation();
   const [dialog, setDialog] = useState<'password' | 'delete'>();
@@ -20,16 +19,27 @@ export function AccountAccess({ canChangePassword, clientId, email }: {
         onClick={() => setDialog('delete')}>{t('admin.deleteAccount')}</button>
     </div>
     {canChangePassword && dialog === 'password' && <PasswordDialog close={() => setDialog(undefined)} />}
-    {dialog === 'delete' && <DeleteAccountDialog clientId={clientId} email={email} close={() => setDialog(undefined)} />}
+    {dialog === 'delete' && <DeleteAccountDialog clientId={clientId} close={() => setDialog(undefined)} />}
   </>;
 }
 
-function DeleteAccountDialog({ clientId, email, close }: { clientId: string; email: string; close: () => void }) {
+function DeleteAccountDialog({ clientId, close }: { clientId: string; close: () => void }) {
   const { t } = useTranslation();
+  const fieldId = useId();
+  const codeId = `${fieldId}-code`;
+  const errorId = `${fieldId}-error`;
+  const [code] = useState(() => String(Math.floor(100000 + Math.random() * 900000)));
   const [confirmation, setConfirmation] = useState('');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const confirmed = Boolean(email) && confirmation.trim().toLowerCase() === email.toLowerCase();
+  const confirmed = confirmation === code;
+  const invalid = confirmation.length === code.length && !confirmed;
+
+  function keepCodeSelectionAtEnd(event: SyntheticEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    const end = input.value.length;
+    if (input.selectionStart !== end || input.selectionEnd !== end) input.setSelectionRange(end, end);
+  }
 
   async function remove(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -48,17 +58,34 @@ function DeleteAccountDialog({ clientId, email, close }: { clientId: string; ema
     location.replace('#/login');
   }
 
-  return <Modal title={t('admin.deleteAccount')} onClose={close} busy={busy} focusHeading
-    className="panel space-y-4 w-[min(94vw,480px)]">
-    <form className="space-y-4" onSubmit={remove}>
-      <p className="hint">{t('admin.deleteAccountImpact')}</p>
-      <p className="hint">{t('admin.deleteAccountHistory')}</p>
-      <label className="break-words">{t('admin.deleteAccountConfirm', { email })}
-        <input type="text" inputMode="email" autoComplete="off" disabled={busy} value={confirmation}
-          onChange={event => setConfirmation(event.target.value)} />
-      </label>
-      {failed && <p role="alert">{t('admin.failed')}</p>}
-      <div className="flex flex-wrap justify-end gap-3">
+  return <Modal title={t('admin.deleteAccount')} onClose={close} busy={busy}
+    className="panel confirmation-modal">
+    <form className="confirmation-content" onSubmit={remove}>
+      <div className="confirmation-details space-y-4">
+        <p>{t('admin.deleteAccountImpact')}</p>
+        <div>
+          <label htmlFor={fieldId}>{t('admin.deleteAccountConfirm')}</label>
+          <div className="deletion-code">
+            <input id={fieldId} ref={input => input?.setAttribute('autofocus', '')}
+              type="text" inputMode="numeric" autoComplete="off" disabled={busy}
+              value={confirmation} aria-invalid={invalid} aria-describedby={invalid ? errorId : codeId}
+              onChange={event => setConfirmation(event.target.value.replace(/\D/g, '').slice(0, code.length))}
+              onFocus={keepCodeSelectionAtEnd} onClick={keepCodeSelectionAtEnd}
+              onSelect={keepCodeSelectionAtEnd} onKeyDown={keepCodeSelectionAtEnd} />
+            <span className="deletion-code-preview" aria-hidden="true">
+              {Array.from(code, (digit, index) => (
+                <span key={index} data-next={index === confirmation.length || undefined}>
+                  {index >= confirmation.length ? digit : ''}
+                </span>
+              ))}
+            </span>
+          </div>
+          <span id={codeId} className="sr-only">{code.split('').join(' ')}</span>
+          <FieldError id={errorId} message={invalid ? t('admin.deleteAccountCodeMismatch', { code }) : undefined} />
+        </div>
+        {failed && <p role="alert">{t('admin.failed')}</p>}
+      </div>
+      <div className="confirmation-actions">
         <button type="button" className="btn" onClick={close} disabled={busy}>{t('common.cancel')}</button>
         <button type="submit" className="btn danger" disabled={!confirmed || busy}>{t('admin.deleteAccount')}</button>
       </div>

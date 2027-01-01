@@ -83,6 +83,7 @@ export function Auth({ mode, done, onConfirmationRequired }: AuthProps) {
       } else if (mode === 'login') {
         const { error } = await db.auth.signInWithPassword(credentials);
         if (error) throw error;
+        done();
       } else if (mode === 'forgot') {
         const { error } = await db.auth.resetPasswordForEmail(credentials.email, {
           redirectTo: new URL(resetPasswordPath, location.origin).href,

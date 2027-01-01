@@ -95,7 +95,7 @@ export function AccountSettings({ company, saved, email, canChangePassword, hidd
           </div>
         </fieldset>
       </form>
-      <AccountAccess key={email} email={email} clientId={company.id} canChangePassword={canChangePassword} />
+      <AccountAccess key={email} clientId={company.id} canChangePassword={canChangePassword} />
     </div>
   </SettingsSection>;
 }

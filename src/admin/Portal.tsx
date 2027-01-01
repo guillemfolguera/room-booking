@@ -81,8 +81,7 @@ export default function Portal({ route }: { route: string }) {
   async function logout() {
     const result = await db.auth.signOut({ scope: 'local' });
     if (result.error) { setFailed(true); return; }
-    history.replaceState(null, '', location.pathname);
-    location.hash = '/login';
+    location.replace(`${location.pathname}#/login`);
   }
   if (active && !failed) return (
     <>
@@ -105,7 +104,7 @@ export default function Portal({ route }: { route: string }) {
           ? t('admin.confirm', { email: confirmationEmail }) : t('admin.confirmInbox')} />
         : !user && route === '#/register' ? <Auth key="register" mode="register" done={done}
           onConfirmationRequired={showConfirmation} />
-        : !user ? <Auth key={access} mode={access} done={done} />
+        : !user ? <Auth key={access} mode={access} done={() => location.replace('#/admin')} />
         : company === undefined ? <p role="status">{t('admin.loading')}</p>
         : !company ? <Auth key="finish" mode="finish" done={done} />
         : <p role="alert">{t('admin.inactive')}</p>}

@@ -131,9 +131,11 @@ try {
   await page.reload();
   await page.getByText(en.admin.confirmInbox, { exact: true }).waitFor();
   await page.getByRole('link', { name:en.admin.login }).click();
+  await page.goto(base + '#/account');
   await page.locator('input[type=email]').fill(email);
   await page.locator('input[type=password]').fill(password);
   await button(en.admin.login).click();
+  await page.waitForURL('**/#/admin');
   await heading(ca.admin.officeSettings);
   await heading(ca.admin.calendarSetup);
   let setup = page.getByRole('dialog');
@@ -143,6 +145,20 @@ try {
     const style = getComputedStyle(element);
     return style.outlineStyle === 'none' || style.outlineColor === 'rgba(0, 0, 0, 0)';
   }));
+  const officeForm = page.locator('#office-form');
+  for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 900 }]) {
+    await page.setViewportSize(viewport);
+    const dialog = await setup.boundingBox();
+    const office = await officeForm.boundingBox();
+    assert.ok(dialog && office);
+    assert.ok(Math.abs(dialog.x - office.x) < 1);
+    assert.ok(Math.abs(dialog.x + dialog.width - office.x - office.width) < 1);
+    if (viewport.width === 1280) {
+      assert.ok(Math.abs(dialog.y + dialog.height - office.y - office.height) < 1,
+        JSON.stringify({ dialog, office }));
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   const closeSetup = setup.getByRole('button', { name: ca.common.close, exact: true });
   await page.keyboard.press('Tab');
   await closeSetup.and(setup.locator(':focus-visible')).waitFor();
@@ -271,7 +287,10 @@ try {
   const scheduleStepBounds = await setup.boundingBox();
   await button(ca.admin.saveAndContinue).click();
   await setup.getByRole('heading', { name: ca.admin.rooms, exact: true }).waitFor();
-  assert.deepEqual(await setup.boundingBox(), scheduleStepBounds);
+  const roomStepBounds = await setup.boundingBox();
+  assert.ok(scheduleStepBounds && roomStepBounds);
+  assert.equal(roomStepBounds.x, scheduleStepBounds.x);
+  assert.equal(roomStepBounds.width, scheduleStepBounds.width);
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await setup.getByRole('heading', { name: ca.admin.schedule }).count(), 0);
   assert.equal(company.opening_time, '09:00');
@@ -362,9 +381,17 @@ try {
   await names.nth(0).fill('Studio A');
   await names.nth(1).fill('Studio B');
   await names.nth(1).fill('Studio A');
-  await setup.getByRole('button', { name: ca.admin.increaseCapacity, exact: true }).first().click();
+  const setupIncrease = setup.getByRole('button', { name: ca.admin.increaseCapacity, exact: true }).first();
+  const setupDecrease = setup.getByRole('button', { name: ca.admin.decreaseCapacity, exact: true }).first();
+  await setupIncrease.click();
   assert.equal(await capacities.first().inputValue(), '1');
-  assert.ok(await setup.getByRole('button', { name: ca.admin.decreaseCapacity, exact: true }).first().isDisabled());
+  assert.ok(await setupDecrease.isDisabled());
+  await setupIncrease.click({ clickCount: 4 });
+  assert.equal(await capacities.first().inputValue(), '5');
+  assert.ok(await page.evaluate(() => getSelection().isCollapsed), 'Rapid plus clicks selected page text');
+  await setupDecrease.click({ clickCount: 4 });
+  assert.equal(await capacities.first().inputValue(), '1');
+  assert.ok(await page.evaluate(() => getSelection().isCollapsed), 'Rapid minus clicks selected page text');
   await capacities.nth(1).fill('8');
   assert.equal(await setup.getByText(ca.admin.duplicateRoomName, { exact: true }).count(), 0);
   await button(ca.admin.saveAndFinish).click();
@@ -514,8 +541,23 @@ try {
   const writesBeforeDeletion = officeSaves;
   await deleteRoomButton(roomTable, ca, 'Updated').click();
   const deleteDialog = page.getByRole('dialog');
-  await deleteDialog.getByText(ca.admin.deleteRoomHint.replace('{{name}}', 'Studio A')).waitFor();
-  assert.ok(await deleteDialog.getByRole('button', { name: ca.admin.deleteRoom, exact: true }).isEnabled());
+  const deleteRoomHint = deleteDialog.getByText(ca.admin.deleteRoomHint.replace('{{name}}', 'Studio A'));
+  await deleteRoomHint.waitFor();
+  const confirmRoomDeletion = deleteDialog.getByRole('button', { name: ca.admin.deleteRoom, exact: true });
+  assert.ok(await confirmRoomDeletion.isEnabled());
+  const deletionViewports = [{ width: 390, height: 400 }, { width: 1280, height: 900 }];
+  const roomDeletionBounds = new Map();
+  for (const viewport of deletionViewports) {
+    await page.setViewportSize(viewport);
+    const hint = await deleteRoomHint.boundingBox();
+    const confirmButton = await confirmRoomDeletion.boundingBox();
+    const dialog = await deleteDialog.boundingBox();
+    const officePanel = await officeForm.boundingBox();
+    assert.ok(Math.abs(confirmButton.y - hint.y - hint.height - 16) < 1);
+    assert.ok(Math.abs(dialog.x + dialog.width / 2 - officePanel.x - officePanel.width / 2) < 1);
+    assert.ok(dialog.width <= officePanel.width + 1);
+    roomDeletionBounds.set(viewport.width, { dialog, button: confirmButton });
+  }
   await deleteDialog.getByRole('button', { name: ca.common.cancel, exact: true }).click();
   assert.equal(officeSaves, writesBeforeDeletion);
   await deleteRoomButton(roomTable, ca, 'Updated').click();
@@ -559,18 +601,39 @@ try {
   await page.locator('.save-bar[data-open=true]').getByRole('button', { name: ca.common.cancel }).click();
   assert.equal(await firstRoomName.inputValue(), 'Studio B');
   await page.evaluate(() => window.scrollTo(0, 0));
-  await page.setViewportSize({ width: 390, height: 844 });
   const sidebar = page.locator('.sidebar');
   const officeNav = sidebar.getByRole('link', { name: ca.admin.office, exact: true });
   const officeLabel = officeNav.locator('span');
   assert.equal(await sidebar.getByRole('button').count(), 1);
-  await officeLabel.waitFor({ state: 'hidden' });
-  const contentLeft = await page.locator('.workspace-header').evaluate(el => el.getBoundingClientRect().left);
-  await officeNav.hover();
-  await officeLabel.waitFor();
-  assert.equal(await page.locator('.workspace-header').evaluate(el => el.getBoundingClientRect().left), contentLeft);
-  await page.mouse.move(380, 240);
-  await officeLabel.waitFor({ state: 'hidden' });
+  const iconPositions = () => sidebar.locator('nav a svg, .signout svg').evaluateAll(icons => icons.map(icon => {
+    const { x, y } = icon.getBoundingClientRect();
+    return { x, y };
+  }));
+  const waitForSidebarTransition = () => sidebar.evaluate(element =>
+    Promise.allSettled(element.getAnimations().map(animation => animation.finished)));
+  for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    await page.mouse.move(viewport.width - 10, 240);
+    await officeLabel.waitFor({ state: 'hidden' });
+    await waitForSidebarTransition();
+    for (const control of await sidebar.locator('nav a, .signout').all()) {
+      const { x, y, width, height } = await control.boundingBox();
+      const icon = await control.locator('svg').boundingBox();
+      assert.ok(Math.abs(icon.x + icon.width / 2 - x - width / 2) < 1, `Icon centered horizontally at ${viewport.width}px`);
+      assert.ok(Math.abs(icon.y + icon.height / 2 - y - height / 2) < 1, `Icon centered vertically at ${viewport.width}px`);
+    }
+    const collapsedIcons = await iconPositions();
+    const contentLeft = await page.locator('.workspace-header').evaluate(el => el.getBoundingClientRect().left);
+    await officeNav.hover();
+    await officeLabel.waitFor();
+    assert.deepEqual(await iconPositions(), collapsedIcons);
+    await waitForSidebarTransition();
+    assert.deepEqual(await iconPositions(), collapsedIcons);
+    assert.equal(await page.locator('.workspace-header').evaluate(el => el.getBoundingClientRect().left), contentLeft);
+    await page.mouse.move(viewport.width - 10, 240);
+    await officeLabel.waitFor({ state: 'hidden' });
+    await waitForSidebarTransition();
+  }
   await sidebar.getByRole('link', { name: ca.admin.profile, exact: true }).focus();
   await page.keyboard.press('Shift+Tab');
   await page.waitForFunction(() => document.activeElement?.getAttribute('href') === '#/admin');
@@ -598,6 +661,10 @@ try {
   await share.click();
   await heading(ca.admin.shareBookingCalendar);
   const shareDialog = page.getByRole('dialog', { name: ca.admin.shareBookingCalendar });
+  const mobileShare = await shareDialog.boundingBox();
+  const mobileOffice = await officeForm.boundingBox();
+  assert.ok(Math.abs(mobileShare.x - mobileOffice.x) < 1);
+  assert.ok(Math.abs(mobileShare.x + mobileShare.width - mobileOffice.x - mobileOffice.width) < 1);
   const bookingUrl = base + 'calendar/' + token;
   const calendarLink = shareDialog.getByRole('link', { name: ca.admin.view });
   assert.equal(await shareDialog.getByRole('link').count(), 1);
@@ -651,9 +718,29 @@ try {
   await page.goForward();
   await heading(ca.admin.supportRequests);
   assert.equal(await page.evaluate(() => window.scrollY), 0);
-  await share.click();
-  await heading(ca.admin.shareBookingCalendar);
-  await button(ca.common.close).click();
+  for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    const sectionBounds = [];
+    for (const [label, title] of [
+      [ca.admin.office, ca.admin.officeSettings],
+      [ca.admin.profile, ca.admin.accountSettings],
+      [ca.admin.contact, ca.admin.supportRequests],
+    ]) {
+      await sidebar.getByRole('link', { name: label, exact: true }).click();
+      await heading(title);
+      await share.click();
+      await shareDialog.waitFor();
+      sectionBounds.push(await shareDialog.boundingBox());
+      await shareDialog.getByRole('button', { name: ca.common.close }).click();
+    }
+    const [officeBounds, accountBounds, supportBounds] = sectionBounds;
+    assert.ok(officeBounds);
+    assert.deepEqual(accountBounds, officeBounds, `Share dialog in Account at ${viewport.width}px`);
+    assert.deepEqual(supportBounds, officeBounds, `Share dialog in Support at ${viewport.width}px`);
+    const supportPanel = await page.locator('main > form.panel').boundingBox();
+    assert.ok(Math.abs(supportBounds.x - supportPanel.x) < 1);
+    assert.ok(Math.abs(supportBounds.x + supportBounds.width - supportPanel.x - supportPanel.width) < 1);
+  }
   await page.getByRole('link', { name:ca.admin.profile }).click();
   await heading(ca.admin.accountSettings);
   await bar.waitFor({ state: 'hidden' });
@@ -680,8 +767,26 @@ try {
   await passwordDialog.getByRole('button', { name: ca.common.cancel }).click();
   await button(ca.admin.deleteAccount).click();
   const deleteAccountDialog = page.getByRole('dialog', { name: ca.admin.deleteAccount });
-  assert.ok(await deleteAccountDialog.getByRole('button', { name: ca.admin.deleteAccount }).isDisabled());
+  const confirmAccountDeletion = deleteAccountDialog.getByRole('button', { name: ca.admin.deleteAccount });
+  assert.ok(await confirmAccountDeletion.isDisabled());
+  for (const viewport of deletionViewports) {
+    await page.setViewportSize(viewport);
+    const room = roomDeletionBounds.get(viewport.width);
+    const accountDialog = await deleteAccountDialog.boundingBox();
+    const accountButton = await confirmAccountDeletion.boundingBox();
+    const accountPanel = await page.locator('.settings-section > .panel').boundingBox();
+    assert.ok(Math.abs(accountDialog.x + accountDialog.width / 2 - accountPanel.x - accountPanel.width / 2) < 1);
+    assert.equal(accountDialog.x, room.dialog.x);
+    assert.equal(accountDialog.width, room.dialog.width);
+    assert.ok(accountDialog.height > room.dialog.height);
+    assert.ok(Math.abs(accountDialog.y + accountDialog.height / 2 - viewport.height / 2) < 1);
+    assert.ok(Math.abs(room.dialog.y + room.dialog.height / 2 - viewport.height / 2) < 1);
+    assert.equal(accountDialog.y + accountDialog.height - accountButton.y - accountButton.height,
+      room.dialog.y + room.dialog.height - room.button.y - room.button.height);
+    assert.equal(accountButton.height, room.button.height);
+  }
   await deleteAccountDialog.getByRole('button', { name: ca.common.cancel }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
   await share.click();
   await heading(ca.admin.shareBookingCalendar);
   await button(ca.common.close).click();
@@ -706,6 +811,24 @@ try {
   assert.equal(await page.locator('dialog[open]').count(), 0);
   assert.equal(company.language_code, 'en');
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  for (const [section, title] of [
+    [en.admin.profile, en.admin.accountSettings],
+    [en.admin.contact, en.admin.supportRequests],
+  ]) {
+    await sidebar.getByRole('link', { name: section, exact: true }).click();
+    await heading(title);
+    await sidebar.getByRole('button', { name: en.admin.logout, exact: true }).click();
+    await page.waitForURL('**/#/login');
+    await heading(en.admin.login);
+    await sidebar.waitFor({ state: 'detached' });
+    await page.locator('input[type=email]').fill(email);
+    await page.locator('input[type=password]').fill(password);
+    await button(en.admin.login).click();
+    await page.waitForURL('**/#/admin');
+    await heading(en.admin.officeSettings);
+  }
+  await sidebar.getByRole('link', { name: en.admin.profile, exact: true }).click();
+  await heading(en.admin.accountSettings);
   const touch = await page.context().newCDPSession(page);
   await touch.send('Emulation.setTouchEmulationEnabled', { enabled: true });
   const touchOffice = sidebar.getByRole('link', { name: en.admin.office, exact: true });
@@ -939,9 +1062,62 @@ try {
   await button(en.admin.deleteAccount).click();
   const closure = page.getByRole('dialog', { name: en.admin.deleteAccount });
   const confirm = closure.getByRole('button', { name: en.admin.deleteAccount });
-  await closure.getByRole('textbox').fill('wrong@example.com');
+  const codeField = closure.getByRole('textbox', { name: en.admin.deleteAccountConfirm });
+  const preview = closure.locator('.deletion-code-preview');
+  const code = await preview.textContent();
+  assert.match(code, /^[0-9]{6}$/);
+  assert.equal(await preview.locator(':scope > span').count(), 6);
+  const codeBox = await preview.boundingBox();
+  const closureBox = await closure.boundingBox();
+  assert.ok(codeBox.width < closureBox.width && codeBox.height > 44);
+  const dialogFont = await closure.evaluate(element => getComputedStyle(element).fontFamily);
+  assert.equal(await codeField.evaluate(element => getComputedStyle(element).fontFamily), dialogFont);
+  assert.equal(await preview.evaluate(element => getComputedStyle(element).fontFamily), dialogFont);
+  assert.equal(await codeField.getAttribute('inputmode'), 'numeric');
+  const slots = preview.locator(':scope > span');
+  const firstSlot = slots.first();
+  const slotCorners = slot => slot.evaluate(element => {
+    const style = getComputedStyle(element);
+    return [style.borderTopLeftRadius, style.borderTopRightRadius, style.borderBottomRightRadius, style.borderBottomLeftRadius];
+  });
+  const innerRadius = await preview.evaluate(element => {
+    const style = getComputedStyle(element.parentElement);
+    return `${parseFloat(style.borderTopLeftRadius) - parseFloat(style.borderLeftWidth)}px`;
+  });
+  const firstSlotBounds = await firstSlot.boundingBox();
+  const clickFirstSlot = () => page.mouse.click(firstSlotBounds.x + 4, firstSlotBounds.y + firstSlotBounds.height / 2);
+  const slotBackground = slot => slot.evaluate(element => getComputedStyle(element).backgroundColor);
+  await codeField.and(closure.locator(':focus')).waitFor();
+  const idleBackground = await slotBackground(slots.nth(1));
+  const activeBackground = await slotBackground(firstSlot);
+  assert.notEqual(activeBackground, idleBackground);
+  assert.deepEqual(await slotCorners(firstSlot), [innerRadius, '0px', '0px', innerRadius]);
+  await page.keyboard.type(code.slice(0, 3));
+  assert.equal(await codeField.inputValue(), code.slice(0, 3));
+  assert.equal(await preview.textContent(), code.slice(3));
+  assert.equal(await slotBackground(firstSlot), idleBackground);
+  assert.equal(await slotBackground(slots.nth(3)), activeBackground);
+  assert.equal(await codeField.evaluate(element => getComputedStyle(element).caretColor), 'rgba(0, 0, 0, 0)');
   assert.ok(await confirm.isDisabled());
-  await closure.getByRole('textbox').fill(email);
+  await clickFirstSlot();
+  await codeField.pressSequentially(code.slice(3, -1) + (code.at(-1) === '1' ? '2' : '1'));
+  await closure.getByText(en.admin.deleteAccountCodeMismatch.replace('{{code}}', code), { exact: true }).waitFor();
+  assert.ok(await confirm.isDisabled());
+  await clickFirstSlot();
+  await codeField.press('ArrowLeft');
+  await codeField.press('Backspace');
+  assert.equal(await codeField.inputValue(), code.slice(0, -1));
+  assert.equal(await slotBackground(slots.last()), activeBackground);
+  assert.deepEqual(await slotCorners(slots.last()), ['0px', innerRadius, innerRadius, '0px']);
+  assert.equal((await firstSlot.boundingBox()).x, codeBox.x);
+  await codeField.pressSequentially(code.at(-1));
+  assert.equal(await codeField.inputValue(), code);
+  assert.equal(await preview.locator('[data-next]').count(), 0);
+  assert.equal(await slotBackground(slots.last()), idleBackground);
+  assert.equal((await firstSlot.boundingBox()).x, codeBox.x);
+  assert.equal(await preview.evaluate(element => element.parentElement.scrollLeft), 0);
+  assert.equal(await codeField.evaluate(element => element.scrollLeft), 0);
+  assert.ok(await confirm.isEnabled());
   let attempts = 0;
   await page.route('**/rest/v1/rpc/delete_my_account', route => {
     assert.deepEqual(route.request().postDataJSON(), { p_client_id: company.id });
