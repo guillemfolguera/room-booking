@@ -169,7 +169,7 @@ export function Dropdown({
         if (isOpen) closeMenu();
         else openMenu();
       }}
-      className="dropdown-trigger mt-1.5 min-h-11 w-full min-w-0 flex items-center justify-between gap-2 px-3 py-2 border border-gray-300 rounded-md bg-white text-gray-900 text-sm sm:text-base text-left focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+      className="dropdown-trigger mt-1.5 min-h-11 w-full min-w-0 flex items-center justify-between gap-2 px-3 py-2 border border-gray-300 rounded-md bg-white text-gray-900 text-sm sm:text-base text-left">
       <span className={searchConfig ? 'min-w-0 break-words' : 'truncate'}>
         {selected?.label ?? (value || placeholder)}
       </span>

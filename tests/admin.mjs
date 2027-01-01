@@ -424,9 +424,18 @@ try {
   await page.getByLabel(ca.admin.roomName, { exact: true }).first().waitFor();
   assert.equal(await page.getByRole('dialog').count(), 0);
   await page.setViewportSize({ width: 1280, height: 900 });
-  await schedule.getByRole('combobox', { name: ca.admin.zone, exact: true }).click();
+  const focusOutline = control => control.evaluate(element => {
+    const style = getComputedStyle(element);
+    return [style.outlineColor, style.outlineStyle, style.outlineWidth, style.outlineOffset, style.boxShadow];
+  });
+  const officeZone = hourField(schedule, ca.admin.zone);
+  await officeZone.focus();
+  const zoneOutline = await focusOutline(officeZone);
+  await officeZone.click();
   const officeZoneSearch = page.getByRole('combobox', { name: ca.admin.timeZoneSearch, exact: true });
-  await officeZoneSearch.fill('espanya');
+  await officeZoneSearch.and(page.locator(':focus')).waitFor();
+  assert.deepEqual(await focusOutline(officeZone), zoneOutline);
+  await page.keyboard.type('espanya');
   await page.getByRole('option', { name: /^Espanya\/Madrid/, selected: true }).waitFor();
   await officeZoneSearch.press('Escape');
   const schedulePanel = await schedule.locator('section').first().boundingBox();
@@ -446,6 +455,16 @@ try {
   const roomTable = page.getByRole('table', { name: ca.admin.rooms });
   const roomNames = roomTable.getByLabel(ca.admin.roomName, { exact: true });
   const firstRoomName = roomNames.first();
+  await firstRoomName.focus();
+  const fieldOutline = await focusOutline(firstRoomName);
+  assert.equal(fieldOutline[1], 'solid');
+  assert.equal(fieldOutline[3], '-1px');
+  assert.deepEqual(zoneOutline, fieldOutline);
+  for (const label of [ca.admin.zone, ca.admin.open, ca.admin.close]) {
+    const control = hourField(schedule, label);
+    await control.focus();
+    assert.deepEqual(await focusOutline(control), fieldOutline, label);
+  }
   const maxCapacity = roomTable.getByLabel(ca.admin.capacity, { exact: true });
   const nameRequired = roomTable.getByText(ca.admin.roomNameRequired, { exact: true });
   const capacityMinimum = roomTable.getByText(ca.admin.capacityMinimum.replace('{{min}}', '1'), { exact: true });
@@ -576,13 +595,23 @@ try {
   assert.equal(await maxCapacity.last().inputValue(), '8');
   assert.equal(await hourField(schedule, ca.admin.open).textContent(), '09:00');
   const dragStart = roomTable.getByRole('button', { name: 'Reordena Studio A' });
-  const dragTarget = roomTable.getByRole('rowheader', { name: 'Studio B' });
+  await roomTable.evaluate(table => table.scrollIntoView({ block: 'center', behavior: 'instant' }));
   const start = await dragStart.boundingBox();
-  const target = await dragTarget.boundingBox();
-  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  const rows = roomTable.locator('tbody');
+  const draggingRow = rows.locator('tr[data-dragging=true]');
+  const dragX = start.x + start.width / 2;
+  await page.mouse.move(dragX, start.y + start.height / 2);
   await page.mouse.down();
-  await page.mouse.move(start.x + start.width / 2, target.y + target.height / 2, { steps: 12 });
-  await roomTable.locator('tr[data-dragging=true]').waitFor();
+  await page.mouse.move(dragX, (await rows.boundingBox()).y - 60, { steps: 12 });
+  await draggingRow.waitFor();
+  assert.ok(Math.abs((await draggingRow.boundingBox()).y - (await rows.boundingBox()).y) < 1);
+  const rowBounds = await rows.boundingBox();
+  await page.mouse.move(dragX, rowBounds.y + rowBounds.height + 60, { steps: 12 });
+  const bottomEdge = await draggingRow.evaluate(row => ({
+    row: row.getBoundingClientRect().bottom,
+    list: row.parentElement.getBoundingClientRect().bottom,
+  }));
+  assert.ok(Math.abs(bottomEdge.row - bottomEdge.list) < 1, JSON.stringify(bottomEdge));
   await page.mouse.up();
   assert.equal(await firstRoomName.inputValue(), 'Studio B');
   assert.equal(rooms[0].name, 'Studio A');
@@ -670,19 +699,26 @@ try {
   assert.equal(await shareDialog.getByRole('link').count(), 1);
   assert.equal(await calendarLink.getAttribute('href'), bookingUrl);
   assert.equal(await calendarLink.getAttribute('target'), '_blank');
+  const shareActionBounds = label => Promise.all([button(label).boundingBox(), calendarLink.boundingBox()]);
+  const mobileActionBounds = await shareActionBounds(ca.admin.copy);
   await shareDialog.getByRole('textbox', { name: ca.admin.url }).click();
   await button(ca.admin.copied).waitFor();
+  assert.deepEqual(await shareActionBounds(ca.admin.copied), mobileActionBounds);
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), bookingUrl);
   await button(ca.common.close).click();
+  await page.setViewportSize({ width: 1280, height: 900 });
   await share.click();
   await heading(ca.admin.shareBookingCalendar);
   await page.evaluate(() => navigator.clipboard.writeText(''));
+  const desktopActionBounds = await shareActionBounds(ca.admin.copy);
   await button(ca.admin.copy).click();
   await button(ca.admin.copied).waitFor();
+  assert.deepEqual(await shareActionBounds(ca.admin.copied), desktopActionBounds);
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), bookingUrl);
   const [file] = await Promise.all([page.waitForEvent('download'), button(ca.admin.download).click()]);
   assert.equal(file.suggestedFilename(), 'calendar-qr.png');
   await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await opening.textContent(), '08:00');
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   assert.ok(await page.evaluate(() => window.scrollY > 0));
@@ -797,8 +833,11 @@ try {
   assert.equal(await bar.count(), 0);
   await page.getByRole('link', { name:ca.admin.profile }).click();
   await heading(ca.admin.accountSettings);
-  await page.getByRole('combobox', { name: ca.admin.language, exact: true }).click();
+  const accountLanguage = page.getByRole('combobox', { name: ca.admin.language, exact: true });
+  await accountLanguage.click();
   const languageSearch = page.getByRole('combobox', { name: ca.admin.languageSearch, exact: true });
+  await languageSearch.and(page.locator(':focus')).waitFor();
+  assert.deepEqual(await focusOutline(accountLanguage), fieldOutline);
   await languageSearch.fill('zzz');
   await page.getByText(ca.admin.languageNoResults, { exact: true }).waitFor();
   await languageSearch.fill('eng');

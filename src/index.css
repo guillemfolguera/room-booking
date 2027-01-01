@@ -7,6 +7,13 @@
   --mint: rgb(var(--mint-rgb));
   --primary: #193b67;
   --primary-hover: #112d50;
+  --focus-ring: #426c9d;
+  --field-focus-offset: -1px;
+}
+
+.dropdown-trigger:is(:focus, [aria-expanded=true]) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: var(--field-focus-offset);
 }
 
 @layer components {

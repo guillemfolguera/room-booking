@@ -1,7 +1,7 @@
 import { FieldError } from '../components/FieldError';
 import { Modal } from '../components/Modal';
 import { useEffect, useId, useRef, useState } from 'react';
-import { closestCenter, DndContext, DragEndEvent, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
+import { closestCenter, DndContext, DragEndEvent, KeyboardSensor, Modifier, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { DoorOpen, GripVertical, Minus, Plus, Trash } from 'lucide-react';
@@ -11,6 +11,13 @@ import { blankRoom, MAX_ROOM_CAPACITY, MIN_ROOM_CAPACITY, Room, RoomErrors, room
 
 type RoomEdit = Partial<Pick<Room, 'name' | 'capacity'>>;
 export type RoomDeletionError = 'deleteRoomFailed' | 'stale' | 'lastRoom';
+
+const roomDragModifiers: Modifier[] = [({ transform, draggingNodeRect, containerNodeRect }) => {
+  if (!draggingNodeRect || !containerNodeRect) return transform;
+  const top = containerNodeRect.top - draggingNodeRect.top;
+  const bottom = containerNodeRect.bottom - draggingNodeRect.bottom;
+  return { ...transform, y: Math.min(Math.max(transform.y, top), bottom) };
+}];
 
 export function Rooms({ rooms, change, busy, original, submittedErrors, archive }: {
   rooms: Room[]; change: (rows: Room[]) => void; busy: boolean; original?: Room[];
@@ -75,7 +82,7 @@ export function Rooms({ rooms, change, busy, original, submittedErrors, archive 
     <h2><DoorOpen aria-hidden="true" />{t('admin.rooms')}</h2>
     <div className="room-list">
       {!active.length && <p className="hint">{t('admin.noRooms')}</p>}
-      {!!active.length && <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={reorder}
+      {!!active.length && <DndContext sensors={sensors} modifiers={roomDragModifiers} collisionDetection={closestCenter} onDragEnd={reorder}
         accessibility={{
           screenReaderInstructions: { draggable: t('admin.reorderHelp') },
           announcements: {

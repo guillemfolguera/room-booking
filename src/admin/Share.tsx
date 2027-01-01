@@ -11,6 +11,7 @@ export function Share({ company, close }: { company: Company; close: () => void 
   const input = useRef<HTMLInputElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [notice, setNotice] = useState<'copied' | 'manual'>();
+  const copied = notice === 'copied';
   async function copy() {
     input.current?.select();
     try {
@@ -37,8 +38,11 @@ export function Share({ company, close }: { company: Company; close: () => void 
           }} />
         <div className="flex flex-wrap gap-3">
           <button type="button" className="btn primary" onClick={copy}>
-            {notice === 'copied' ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-            {t(notice === 'copied' ? 'admin.copied' : 'admin.copy')}
+            {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+            <span className="share-copy-label">
+              <span className={copied ? 'invisible' : undefined}>{t('admin.copy')}</span>
+              <span className={copied ? undefined : 'invisible'}>{t('admin.copied')}</span>
+            </span>
           </button>
           <a className="btn" href={url} target="_blank" rel="noreferrer">
             <ExternalLink aria-hidden="true" />{t('admin.view')}
